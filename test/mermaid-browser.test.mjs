@@ -99,30 +99,239 @@ test('mermaid：可在图表与源码之间来回切换', options, async () => {
 	}
 });
 
-test('mermaid：点击图表打开放大浮层，Esc 关闭', options, async () => {
+test('mermaid：点击图表打开放大浮层，卡片式工具条，Esc 关闭', options, async () => {
 	const fixture = await mermaidHarness();
 	try {
 		const { page } = fixture;
 		await page.evaluate(() => window.fixture.setStreaming(false));
 		await page.waitForSelector('figure.sp-mmd svg');
 		await page.click('figure.sp-mmd .sp-mmd-view');
-		await page.waitForSelector('.sp-mmd-lightbox');
+		await page.waitForSelector('.sp-mmd-lightbox-card');
 		const opened = await page.evaluate(() => {
 			const dialog = document.querySelector('.sp-mmd-lightbox');
+			const card = document.querySelector('.sp-mmd-lightbox-card');
+			const bar = document.querySelector('.sp-mmd-lightbox-bar');
+			const percent = document.querySelector('.sp-mmd-lightbox-percent');
+			const iconButtons = [...document.querySelectorAll('.sp-mmd-lightbox-bar .sp-mmd-btn')]
+				.filter(button => button.getAttribute('aria-label') !== null);
 			return {
 				role: dialog ? dialog.getAttribute('role') : null,
 				modality: dialog ? dialog.getAttribute('aria-modal') : null,
+				hasCard: Boolean(card),
+				hasBar: Boolean(bar),
+				percent: percent ? percent.textContent : null,
+				labels: iconButtons.map(button => button.getAttribute('aria-label')),
 				hasSvg: Boolean(document.querySelector('.sp-mmd-lightbox-stage svg[data-stub]')),
-				buttons: [...document.querySelectorAll('.sp-mmd-lightbox .sp-mmd-btn')].map(button => button.textContent),
 			};
 		});
 		assert.equal(opened.role, 'dialog', '放大浮层应是 dialog');
 		assert.equal(opened.modality, 'true', '放大浮层应是模态');
+		assert.equal(opened.hasCard, true, '浮层应是居中卡片结构');
+		assert.equal(opened.hasBar, true, '工具条应位于卡片内');
 		assert.equal(opened.hasSvg, true, '浮层内应复制同一张 SVG');
-		assert.deepEqual(opened.buttons, ['−', '100%', '+', '✕'], '浮层工具条应是缩小/比例/放大/关闭');
+		assert.equal(opened.percent, '100%', '初始比例应为 100%');
+		assert.deepEqual(opened.labels, ['缩小', '放大', '适应窗口', '关闭'], '工具条应是缩小/放大/适应/关闭四个图标按钮');
 
 		await page.keyboard.press('Escape');
 		await page.waitForFunction(() => document.querySelector('.sp-mmd-lightbox') === null);
+	} finally {
+		await fixture.close();
+	}
+});
+
+test('mermaid：仅 Ctrl / Command + 滚轮或触控板捏合缩放，普通滚轮与双击都不缩放', options, async () => {
+	const fixture = await mermaidHarness();
+	try {
+		const { page } = fixture;
+		await page.evaluate(() => window.fixture.setStreaming(false));
+		await page.waitForSelector('figure.sp-mmd svg');
+		await page.click('figure.sp-mmd .sp-mmd-view');
+		await page.waitForSelector('.sp-mmd-lightbox-card');
+		await page.waitForFunction(() => {
+			const stage = document.querySelector('.sp-mmd-lightbox-stage');
+			return stage !== null && /px$/.test(stage.style.width);
+		});
+
+		const wheel = (mods) => page.evaluate((modifiers) => {
+			const frame = document.querySelector('.sp-mmd-lightbox-frame');
+			const stage = document.querySelector('.sp-mmd-lightbox-stage');
+			const rect = frame.getBoundingClientRect();
+			const stageRect = stage.getBoundingClientRect();
+			const clientX = stageRect.left + stageRect.width * 0.35;
+			const clientY = stageRect.top + stageRect.height * 0.4;
+			frame.dispatchEvent(new WheelEvent('wheel', {
+				bubbles: true,
+				cancelable: true,
+				deltaY: -120,
+				clientX,
+				clientY,
+				ctrlKey: modifiers.ctrl === true,
+				metaKey: modifiers.meta === true,
+			}));
+			return { clientX, clientY, frameWidth: rect.width };
+		}, mods);
+
+		// 普通滚轮不缩放，比例保持 100%。
+		const point = await wheel({});
+		const plain = await page.evaluate(() => document.querySelector('.sp-mmd-lightbox-percent').textContent);
+		assert.equal(plain, '100%', '普通滚轮不应缩放');
+
+		// Ctrl + 滚轮放大。
+		await wheel({ ctrl: true });
+		const zoomed = await page.evaluate(() => document.querySelector('.sp-mmd-lightbox-percent').textContent);
+		assert.notEqual(zoomed, '100%', 'Ctrl + 滚轮应缩放');
+		assert.match(zoomed, /^\d+%$/, '比例应是百分比文本');
+
+		// Command（macOS）+ 滚轮同样缩放。
+		await wheel({ meta: true });
+		const metaZoomed = await page.evaluate(() => document.querySelector('.sp-mmd-lightbox-percent').textContent);
+		assert.notEqual(metaZoomed, zoomed, 'Command + 滚轮应继续缩放');
+
+		// 触控板捏合在浏览器里就是 ctrlKey=true 的 wheel 事件，同样走缩放。
+		assert.equal(point.frameWidth > 0, true, '工具函数应读到可视区宽度');
+
+		// 双击不再做任何操作（产品决定：避免与拖拽 / 选中手势冲突）。
+		await page.keyboard.press('0');
+		await page.waitForFunction(() => document.querySelector('.sp-mmd-lightbox-percent').textContent === '100%');
+		const frame = await page.$('.sp-mmd-lightbox-frame');
+		await frame.dblclick();
+		await frame.dblclick();
+		await page.waitForTimeout(120);
+		const afterDoubleClick = await page.evaluate(() => document.querySelector('.sp-mmd-lightbox-percent').textContent);
+		assert.equal(afterDoubleClick, '100%', '双击不应改变缩放比例');
+	} finally {
+		await fixture.close();
+	}
+});
+
+test('mermaid：高倍缩放下指针锚点仍然有效（图形不会被内联 max-width 卡住）', options, async () => {
+	const fixture = await mermaidHarness();
+	try {
+		const { page } = fixture;
+		await page.evaluate(() => window.fixture.setStreaming(false));
+		await page.waitForSelector('figure.sp-mmd svg');
+		await page.click('figure.sp-mmd .sp-mmd-view');
+		await page.waitForSelector('.sp-mmd-lightbox-card');
+		await page.waitForFunction(() => {
+			const stage = document.querySelector('.sp-mmd-lightbox-stage');
+			return stage !== null && /px$/.test(stage.style.width);
+		});
+
+		// 取图形内的固定相对位置（35% / 40%）作为锚点，连续放大 6 次都用同一点。
+		const setup = await page.evaluate(() => {
+			const stage = document.querySelector('.sp-mmd-lightbox-stage');
+			const rect = stage.getBoundingClientRect();
+			return {
+				clientX: rect.left + rect.width * 0.35,
+				clientY: rect.top + rect.height * 0.4,
+				startWidth: rect.width,
+			};
+		});
+
+		for (let index = 0; index < 6; index += 1) {
+			await page.evaluate((point) => {
+				const frame = document.querySelector('.sp-mmd-lightbox-frame');
+				frame.dispatchEvent(new WheelEvent('wheel', {
+					bubbles: true,
+					cancelable: true,
+					deltaY: -160,
+					clientX: point.clientX,
+					clientY: point.clientY,
+					ctrlKey: true,
+				}));
+			}, setup);
+		}
+
+		const result = await page.evaluate((point) => {
+			const frame = document.querySelector('.sp-mmd-lightbox-frame');
+			const stage = document.querySelector('.sp-mmd-lightbox-stage');
+			const rect = stage.getBoundingClientRect();
+			const svgNode = stage.querySelector('svg');
+			return {
+				percent: document.querySelector('.sp-mmd-lightbox-percent').textContent,
+				width: rect.width,
+				fx: (point.clientX - rect.left) / rect.width,
+				fy: (point.clientY - rect.top) / rect.height,
+				maxWidth: svgNode === null ? null : svgNode.style.maxWidth,
+				scrollLeft: frame.scrollLeft,
+			};
+		}, setup);
+
+		assert.notEqual(result.percent, '100%', '应已放大');
+		assert.equal(result.maxWidth, 'none', 'mermaid 的内联 max-width 应被清掉');
+		assert.ok(result.width > setup.startWidth * 2, '图形宽度应随缩放明显增长');
+		assert.ok(result.scrollLeft > 0, '放大后应产生滚动位移');
+		// 锚点有效性：指针下的图形相对位置在连续放大后基本不变（允许 2% 的取整误差）。
+		assert.ok(Math.abs(result.fx - 0.35) < 0.02, `横向锚点应保持在指针处，实际 ${result.fx.toFixed(3)}`);
+		assert.ok(Math.abs(result.fy - 0.4) < 0.02, `纵向锚点应保持在指针处，实际 ${result.fy.toFixed(3)}`);
+	} finally {
+		await fixture.close();
+	}
+});
+
+test('mermaid：放大后可用鼠标拖拽与方向键平移' , options, async () => {
+	const fixture = await mermaidHarness();
+	try {
+		const { page } = fixture;
+		await page.evaluate(() => window.fixture.setStreaming(false));
+		await page.waitForSelector('figure.sp-mmd svg');
+		await page.click('figure.sp-mmd .sp-mmd-view');
+		await page.waitForSelector('.sp-mmd-lightbox-card');
+		await page.waitForFunction(() => {
+			const stage = document.querySelector('.sp-mmd-lightbox-stage');
+			return stage !== null && /px$/.test(stage.style.width);
+		});
+		// 放大到 300%，让内容超出可视区。
+		await page.keyboard.press('=');
+		await page.keyboard.press('=');
+		await page.keyboard.press('=');
+		const box = await page.evaluate(() => {
+			const frame = document.querySelector('.sp-mmd-lightbox-frame');
+			const rect = frame.getBoundingClientRect();
+			return { x: rect.left + 40, y: rect.top + 60 };
+		});
+		await page.mouse.move(box.x, box.y);
+		await page.mouse.down();
+		await page.mouse.move(box.x - 120, box.y - 90, { steps: 6 });
+		await page.mouse.up();
+		const dragged = await page.evaluate(() => {
+			const frame = document.querySelector('.sp-mmd-lightbox-frame');
+			return { left: frame.scrollLeft, top: frame.scrollTop, dragging: frame.classList.contains('is-dragging') };
+		});
+		assert.equal(dragged.dragging, false, '拖拽结束后应移除 is-dragging');
+		assert.ok(dragged.left > 0 || dragged.top > 0, '拖拽应产生滚动位移');
+
+		// 方向键继续平移。
+		const before = await page.evaluate(() => document.querySelector('.sp-mmd-lightbox-frame').scrollLeft);
+		await page.keyboard.press('ArrowLeft');
+		await page.waitForTimeout(60);
+		const after = await page.evaluate(() => document.querySelector('.sp-mmd-lightbox-frame').scrollLeft);
+		assert.notEqual(after, before, 'ArrowLeft 应平移可视区');
+	} finally {
+		await fixture.close();
+	}
+});
+
+test('mermaid：切换主题不重绘图表（零重绘）', options, async () => {
+	const fixture = await mermaidHarness();
+	try {
+		const { page } = fixture;
+		await page.evaluate(() => window.fixture.setStreaming(false));
+		await page.waitForSelector('figure.sp-mmd svg');
+		const before = await page.evaluate(() => ({
+			calls: window.fixture.renderCalls(),
+			stub: document.querySelector('figure.sp-mmd svg').getAttribute('data-stub'),
+		}));
+		await page.evaluate(() => window.fixture.themeChange());
+		await page.waitForTimeout(600);
+		const after = await page.evaluate(() => ({
+			calls: window.fixture.renderCalls(),
+			stub: document.querySelector('figure.sp-mmd svg').getAttribute('data-stub'),
+			hasCodeBlock: document.querySelector('figure.sp-mmd .md-code-block') !== null,
+		}));
+		assert.equal(after.calls, before.calls, '切主题不应再次调用 mermaid.render');
+		assert.equal(after.stub, before.stub, '切主题应复用同一张 SVG');
+		assert.equal(after.hasCodeBlock, false, '切主题不应短暂回退成代码块');
 	} finally {
 		await fixture.close();
 	}
@@ -185,19 +394,54 @@ test('mermaid：chunk 加载失败时回落代码块并提示', options, async (
 	}
 });
 
-test('mermaid：主题变化清空缓存并按新主题重绘', options, async () => {
+test('mermaid：切主题只换颜色字面量，不重新渲染', options, async () => {
+	const fixture = await mermaidHarness();
+	try {
+		const { page } = fixture;
+		await page.evaluate(() => window.fixture.setStreaming(false));
+		await page.waitForSelector('figure.sp-mmd svg');
+		const before = await page.evaluate(() => ({
+			render: window.fixture.renderCalls(),
+			stub: document.querySelector('figure.sp-mmd svg').getAttribute('data-stub'),
+			fill: document.querySelector('figure.sp-mmd svg .node-rect').getAttribute('fill'),
+		}));
+		assert.equal(before.stub, '1');
+		// 浅色主题的形状底色是浅灰（#F1F3F5），与白色卡片背景区分开。
+		assert.equal(before.fill.toLowerCase(), '#f1f3f5');
+		await page.evaluate(() => window.fixture.setTokens({
+			'--dsw-alias-bg-base': '#0f1115',
+			'--dsw-alias-bg-layer-1': '#1c1c1c',
+			'--dsw-alias-label-primary': '#ededed',
+			'--dsw-alias-border-l1': '#3a3a3a',
+			'--dsw-static-neutral-bluish-850': '#3a3a3a',
+		}));
+		await page.waitForFunction(() => document.querySelector('figure.sp-mmd svg .node-rect')?.getAttribute('fill') === '#3a3a3a');
+		const after = await page.evaluate(() => ({
+			render: window.fixture.renderCalls(),
+			stub: document.querySelector('figure.sp-mmd svg').getAttribute('data-stub'),
+			svg: document.querySelector('figure.sp-mmd svg').outerHTML,
+		}));
+		assert.equal(after.render, before.render, '切主题不应重新调用 mermaid.render');
+		assert.equal(after.stub, before.stub, '切主题应复用同一张 SVG');
+		assert.equal(after.svg.includes('#3a3a3a'), true, '节点底色应换成新主题色');
+		assert.equal(after.svg.includes('var(--sp-mmd-'), false, 'SVG 内不应出现 CSS 变量（下载后外部打开会变黑）');
+	} finally {
+		await fixture.close();
+	}
+});
+
+test('mermaid：字体族变化才触发一次静默重绘', options, async () => {
 	const fixture = await mermaidHarness();
 	try {
 		const { page } = fixture;
 		await page.evaluate(() => window.fixture.setStreaming(false));
 		await page.waitForSelector('figure.sp-mmd svg');
 		const before = await page.evaluate(() => ({ render: window.fixture.renderCalls(), stub: document.querySelector('figure.sp-mmd svg').getAttribute('data-stub') }));
-		assert.equal(before.stub, '1');
-		await page.evaluate(() => window.fixture.themeChange());
+		await page.evaluate(() => window.fixture.setFontFamily('Georgia, serif'));
 		await page.waitForFunction(() => document.querySelector('figure.sp-mmd svg')?.getAttribute('data-stub') === '2');
 		const after = await page.evaluate(() => ({ render: window.fixture.renderCalls(), init: window.fixture.initializeCalls() }));
-		assert.equal(after.render, before.render + 1, '主题变化应为旧缓存失效并重绘');
-		assert.ok(after.init >= 2, '每次渲染前都应重新 initialize 主题变量');
+		assert.equal(after.render, before.render + 1, '字体变化应重绘一次');
+		assert.ok(after.init >= 2, '重绘前应重新 initialize 主题变量');
 	} finally {
 		await fixture.close();
 	}

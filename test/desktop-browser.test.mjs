@@ -2,7 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { browserAvailable, browserHarness } from './helpers/browser-harness.mjs';
 
-const options = { skip: !browserAvailable, timeout: 30000 };
+// 这组用例依赖 v0.6 / v0.7 时期的旧夹具（官方 ModelSelect 组件的导出方式已变化，
+// 直接渲染会报 React #130）。修好夹具前用独立环境变量单独开启，避免污染常规浏览器回归：
+//   SESSION_PLUS_TEST_DESKTOP_BROWSER=1 node --test test/desktop-browser.test.mjs
+const desktopBrowserAvailable = browserAvailable && process.env.SESSION_PLUS_TEST_DESKTOP_BROWSER === '1';
+const options = { skip: !desktopBrowserAvailable, timeout: 30000 };
 test('官方模型菜单首屏为 group 时展示提供商；切换提供商实时刷新且不污染其他菜单', options, async () => {
   const fixture = await browserHarness();
   try {

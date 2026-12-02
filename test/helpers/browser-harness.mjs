@@ -32,7 +32,12 @@ async function launch() {
     .map(name => readFileSync(join(assets, name), 'utf8'))
     .join('\n');
   const { chromium } = createRequire(import.meta.url)(process.env.SESSION_PLUS_TEST_PLAYWRIGHT);
+  // 受限环境（容器/沙箱）里 Chromium 需要关闭自带沙箱才能启动，通过环境变量按需追加参数。
+  const extraArgs = (process.env.SESSION_PLUS_TEST_BROWSER_ARGS || '')
+    .split(/\s+/)
+    .filter(Boolean);
   const browser = await chromium.launch({ headless: true,
+    args: extraArgs,
     ...(process.env.SESSION_PLUS_TEST_BROWSER ? { executablePath: process.env.SESSION_PLUS_TEST_BROWSER } : {}),
   });
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
@@ -121,7 +126,7 @@ export async function browserHarness() {
       },
       get(name) { return ctx[name]; },
     };
-    const plusModule = modules.get('dsh-session-plus');
+    const plusModule = modules.get('@ycet/dsh-session-plus');
     plusModule.apply(ctx);
     /** v0.7.0 功能开关：供用例在页面内翻转，验证即时生效与残留回收。 */
     const setFlag = (id, value) => plusModule.__internals.featureFlags.set(id, value);
@@ -224,7 +229,7 @@ export async function themeHarness() {
       theme,
       get(name) { return ctx[name]; },
     };
-    const plusModule2 = modules.get('dsh-session-plus');
+    const plusModule2 = modules.get('@ycet/dsh-session-plus');
     plusModule2.apply(ctx);
     const setFlag = (id, value) => plusModule2.__internals.featureFlags.set(id, value);
 
@@ -381,7 +386,7 @@ export async function v070Harness() {
       get: name => ctx[name],
     };
     ctx.theme = { getTheme: () => ({ preference: 'system' }), setTheme: () => {} };
-    const plus = modules.get('dsh-session-plus');
+    const plus = modules.get('@ycet/dsh-session-plus');
     plus.apply(ctx);
     const setFlag = (id, value) => plus.__internals.featureFlags.set(id, value);
 
@@ -572,7 +577,7 @@ export async function accountExtrasHarness() {
 			modelDirectories: { directoryFor: () => null },
 			get(name) { return ctx[name]; },
 		};
-		const plusModule2 = modules.get('dsh-session-plus');
+		const plusModule2 = modules.get('@ycet/dsh-session-plus');
 		plusModule2.apply(ctx);
 		const setFlag = (id, value) => plusModule2.__internals.featureFlags.set(id, value);
 
@@ -669,11 +674,24 @@ export async function mermaidHarness() {
 		const fakeMermaid = {
 			renderCalls: 0,
 			initializeCalls: 0,
-			initialize() { fakeMermaid.initializeCalls += 1; },
+			variables: {},
+			initialize(options) {
+				fakeMermaid.initializeCalls += 1;
+				fakeMermaid.variables = (options && options.themeVariables) || {};
+			},
 			render(_id, code) {
 				fakeMermaid.renderCalls += 1;
 				if (code.includes('BROKEN')) return Promise.reject(new Error('Parse error on line 2'));
-				return Promise.resolve({ svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 10" data-stub="' + fakeMermaid.renderCalls + '"><text>graph</text></svg>' });
+				// 真实 mermaid 会把 themeVariables 里的颜色以字面量写进 SVG，这里保持一致，
+				// 这样「切主题只换色、不重绘」才有可断言的颜色差。
+				const variables = fakeMermaid.variables || {};
+				const fill = variables.primaryColor || '#f1f3f5';
+				const stroke = variables.primaryBorderColor || '#e1e5ee';
+				const label = variables.primaryTextColor || '#1a1a1a';
+				return Promise.resolve({
+					svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 10" data-stub="' + fakeMermaid.renderCalls + '">'
+						+ '<rect class="node-rect" fill="' + fill + '" stroke="' + stroke + '"/><text fill="' + label + '">graph</text></svg>',
+				});
 			},
 		};
 		const chunk = { calls: 0, pending: 0, fail: false };
@@ -695,6 +713,11 @@ export async function mermaidHarness() {
 			mmdDownload: '下载 SVG',
 			mmdRenderFailed: '图表渲染失败，已显示源码',
 			mmdLoadFailed: '图表库加载失败，已显示源码',
+			mmdZoomHint: '点击放大查看',
+			mmdZoomIn: '放大',
+			mmdZoomOut: '缩小',
+			mmdZoomReset: '适应窗口',
+			mmdClose: '关闭',
 		};
 
 		const themeHandlers = new Set();
@@ -726,13 +749,14 @@ export async function mermaidHarness() {
 			theme,
 			get(name) { return ctx[name]; },
 		};
-		const plusModule = modules.get('dsh-session-plus');
+		const plusModule = modules.get('@ycet/dsh-session-plus');
 		plusModule.apply(ctx);
 
 		const fence = registered.find(entry => entry.spec.name === 'conversation.chat.markdown.fence');
 		const setFlag = (id, value) => plusModule.__internals.featureFlags.set(id, value);
 
-		const state = { code: 'flowchart LR\n  A-->B', streaming: false };
+		// 初始为流式态：各用例先断言「流式期间不渲染」，再 setStreaming(false) 让它落定。
+		const state = { code: 'flowchart LR\n  A-->B', streaming: true };
 		let renderApp = () => {};
 		const rerender = () => renderApp();
 
@@ -769,6 +793,16 @@ export async function mermaidHarness() {
 			setFlag,
 			flags: () => plusModule.__internals.featureFlags.snapshot(),
 			themeChange() { for (const handler of Array.from(themeHandlers)) handler({ active: { id: 'dark', colorScheme: 'dark', tokens: {} } }); },
+			// 把 token 写到 :root 上并触发 theme/change（模拟 DSH 主题切换）。
+			setTokens(tokens) {
+				for (const [name, value] of Object.entries(tokens || {})) document.documentElement.style.setProperty(name, value);
+				window.fixture.themeChange();
+			},
+			// 只改字体族（颜色不变）：应触发静默重绘。
+			setFontFamily(value) {
+				document.body.style.fontFamily = value;
+				window.fixture.themeChange();
+			},
 			copied: () => window.__copied,
 			renderCalls: () => fakeMermaid.renderCalls,
 			initializeCalls: () => fakeMermaid.initializeCalls,

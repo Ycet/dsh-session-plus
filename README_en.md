@@ -9,7 +9,7 @@
 
 ![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)
 ![DSH](https://img.shields.io/badge/DSH-0.2.2--rc.5-blue?style=for-the-badge)
-![Version](https://img.shields.io/badge/Version-v0.9.0-blue?style=for-the-badge)
+![Version](https://img.shields.io/badge/Version-v0.9.1-blue?style=for-the-badge)
 
 </div>
 
@@ -25,7 +25,7 @@
 - 🪟 The **Open In… split button** on the new-session page header, which the official UI only renders once a conversation exists (fixed-positioned as the leftmost control of the button group; hidden while the right panel is open)
 - ⚙️ A **settings gear** at the right end of the sidebar account row (the official DSH settings icon), opening Settings → General in one click
 - 🌐 A **language item** above Settings in the account menu (official globe icon plus the current language's native name), expanding into all eight languages DSH ships
-- 🧜 **Mermaid fences in replies render inline as SVG** (mermaid 11.17.2 in its own lazy chunk; diagram / source / copy / download toolbar; follows the active theme)
+- 🧜 **Mermaid fences in replies render inline as SVG** (mermaid 11.17.2 in its own lazy chunk; diagram / source / copy / download toolbar; a card-style enlarge view where Ctrl / ⌘ + wheel or a trackpad pinch zooms, with drag panning; colours stay literal, so a theme switch recolours in place without re-rendering)
 - ⚙️ **One switch per feature** under Settings → General (the official `Switch` component itself, so the look matches the official rows), applied instantly
 
 > [!NOTE]
@@ -146,9 +146,12 @@
 | Lazy loading | mermaid `11.17.2` (MIT) ships as a separate chunk that is **downloaded the first time a diagram appears**; one load per page, renders are queued serially |
 | Streaming | While the text is still streaming the official code block stays; the diagram only appears once the message settles, so no half-drawn graphs or spurious errors |
 | Toolbar | Hovering the chart reveals `Source` (switch back to the code block) / `Copy mermaid source` / `Download SVG` (`mermaid-YYYYMMDD-HHmmss.svg`) |
-| Enlarge | Clicking the diagram (or focusing it and pressing Enter / Space) opens a full-screen overlay with `−` / ratio / `+` / `✕`; Esc closes, `+` `-` zoom and `0` resets, and a click on the backdrop also closes |
+| Enlarge | Clicking the diagram (or focusing it and pressing Enter / Space) opens a **centred card** (90% × 86%, rounded corners, prominent shadow, translucent and slightly blurred backdrop) whose icon toolbar offers zoom-out / ratio / zoom-in / fit-to-window / close |
+| Zoom | **Hold Ctrl / ⌘** and roll the mouse wheel, or pinch on the trackpad (10%–800%, anchored at the pointer, also at high zoom); a plain wheel scrolls as usual; drag with the left button to pan (scrollbars still work); double-click does nothing (it would fight the drag gesture); arrow keys pan by 40px (Shift 120px) |
+| Closing | `✕`, Esc, or a click on the backdrop outside the card; a drag never closes it by accident and focus returns to the diagram |
+| Shape colours | Shapes (rectangles / diamonds / notes) use a **light grey fill** (around `#F1F3F5` in light themes and `#2C2C2E` in dark ones) with their own border, so they stand out from the white or dark card background; colours are still written into the SVG as literals |
 | Valid downloads | The saved SVG is well-formed XML: bare HTML void tags such as `<br>` become self-closing, HTML entities become numeric ones and bare `&` is escaped, so browsers and design tools open the file without a tag-mismatch error |
-| Theme | Colours are read from `--dsw-alias-*` and mapped to mermaid `themeVariables`; switching light / dark invalidates the cache and redraws |
+| Theme | Colours are read from `--dsw-alias-*`, mapped to mermaid `themeVariables` and kept as **literal colours** inside the SVG (downloads render correctly anywhere); switching light / dark rewrites those literals in place — **no re-render, no flash back to the code block, no layout jump** (only a font-family change triggers one silent redraw) |
 | Failure | A syntax error or an unavailable chunk falls back to the official code block plus one hint line (hover it for the original parser error); the rest of the conversation is unaffected |
 | Safety | `securityLevel: "strict"`, `suppressErrorRendering: true`, `maxTextSize: 50000`; the produced SVG is additionally sanitised (no `<script>`, no `on*` handlers, no `javascript:` URLs) |
 
@@ -163,10 +166,10 @@
 
 ```bash
 # Web
-dsh plugin --profile web add @ycet/dsh-session-plus@0.9.0
+dsh plugin --profile web add @ycet/dsh-session-plus@0.9.1
 
 # Desktop: fully quit DeepSeek Harness, then use its bundled CLI
-"<path-to-desktop-cli>" plugin --profile desktop add @ycet/dsh-session-plus@0.9.0
+"<path-to-desktop-cli>" plugin --profile desktop add @ycet/dsh-session-plus@0.9.1
 ```
 
 ### 2. Install from local source
@@ -177,7 +180,7 @@ cd <absolute-path-to-plugin> && pnpm install
 # Web
 dsh plugin --profile web add "@ycet/dsh-session-plus@link:<absolute-path-to-plugin>"
 
-# Desktop (current version: **v0.9.0**)
+# Desktop (current version: **v0.9.1**)
 "<path-to-desktop-cli>" plugin --profile desktop add "@ycet/dsh-session-plus@link:<absolute-path-to-plugin>"
 ```
 
@@ -187,11 +190,11 @@ The default macOS CLI is `/Applications/DeepSeek Harness.app/Contents/Resources/
 
 ```bash
 # Option 1: GitHub dependency (pinned to a release tag; requires git)
-dsh plugin --profile web add "github:Ycet/dsh-session-plus#v0.9.0"
+dsh plugin --profile web add "github:Ycet/dsh-session-plus#v0.9.1"
 # Desktop: replace --profile web with --profile desktop (using the desktop-bundled CLI)
 
 # Option 2: Release asset tarball (no git required)
-dsh plugin --profile web add "https://github.com/Ycet/dsh-session-plus/releases/download/v0.9.0/dsh-session-plus-0.9.0.tgz"
+dsh plugin --profile web add "https://github.com/Ycet/dsh-session-plus/releases/download/v0.9.1/dsh-session-plus-0.9.1.tgz"
 ```
 
 To uninstall, quit the app first, then run:
@@ -221,6 +224,8 @@ After restart, open any session:
 
 <details>
 <summary>Expand</summary>
+
+**v0.9.1**: the mermaid enlarge view becomes a **centred card** (90% × 86%, rounded corners, prominent shadow, translucent backdrop with a slight blur, icon toolbar with zoom-out / ratio / zoom-in / fit-to-window / close); adds **Ctrl / ⌘ + wheel and trackpad-pinch zoom** (10%–800%, anchored at the pointer, and fixes the anchor drifting away once zoomed in far; a plain wheel scrolls again), **left-button drag panning** and arrow-key panning (**double-click deliberately does nothing**, so it cannot fight the drag gesture); diagram colours stay as **literal hex values** (an earlier build wrapped them in `var(--sp-mmd-*)`, which turned node shapes solid black on real DSH and produced broken downloads, so it was reverted); switching the theme now rewrites those literals in place, so **mermaid is never re-rendered, never flashes back to code blocks and never changes layout** (only a font-family change triggers one debounced silent redraw after 400 ms). Adds five pure-function unit tests and six browser regressions (Ctrl/⌘ wheel and pinch, high-zoom anchor, drag / arrow keys, card structure, recolour without re-render, font-change redraw): unit tests 96 → 101, browser regressions 40 → 45, all 146 tests pass.
 
 **v0.9.0**: adds a **settings gear** at the right end of the sidebar account row (official settings icon, one click into Settings → General; opening goes through the shell's internal store handle first, then the account-menu Settings item, then the General nav item; hidden while the sidebar is collapsed) and a **language picker** above Settings in the account menu (reads the official locale snapshot so all eight shipped languages appear with their native names in the official order, opens a checked flyout beside the row and keeps the menu open after a pick). The account-menu theme strip now draws the official sun / moon / monitor icons instead of text, with slot geometry and the selected state unchanged. The Settings → General switch rows grow from four to six and are now ordered from 90.5 in 0.5 steps, so the whole group sits above the official "Update channel" row and later switches still have room. Adds the `lib/account-extras.js` pure-logic mirror with unit tests, plus account-row / language-row / theme-icon browser regressions. The last feature is **inline mermaid rendering** in replies: it uses the official `conversation.chat.markdown.fence` hoc seat keyed by fence language (the official Markdown renderer itself is untouched), bundles mermaid `11.17.2` as an independent lazy chunk (fetched only when the first diagram appears), offers source / copy / download-SVG actions, follows the theme and falls back to the official code block on failure. The Settings → General group therefore grows to seven rows (orders 90.5–93.5, still above the official "Update channel" row). Adds the `lib/mermaid.js` pure-logic mirror, the `scripts/build-mermaid-chunk.mjs` generator, and mermaid unit plus browser regressions. Unit tests 86 → 96, browser regressions 32 → 40; all 136 tests pass, and diagrams can be enlarged and download as valid XML.
 
@@ -304,9 +309,10 @@ dsh plugin --profile web remove @ycet/dsh-session-plus
 - **Where**: in place of any chat-stream fence tagged `mermaid` (assistant replies, user messages and reasoning blocks are all handled).
 - **What happens**: once the message stops streaming, the fence is rendered to SVG; the code block stays visible while rendering, so nothing flashes.
 - **Toolbar**: hovering the chart reveals `Source` (back to the code block; click `Mermaid diagram` to return), `Copy mermaid source` and `Download SVG` (`mermaid-<timestamp>.svg`).
-- **Enlarge**: clicking anywhere on the diagram opens a full-screen overlay (`−` / ratio / `+` / `✕`; Esc closes, `+` `-` zoom, `0` resets, and clicking the backdrop also closes).
+- **Enlarge**: clicking anywhere on the diagram opens a centred card; its toolbar offers zoom-out / ratio / zoom-in / fit-to-window / close.
+- **Zoom and pan**: hold Ctrl / ⌘ and roll the wheel, or pinch on the trackpad (10%–800%, centred on the pointer); a plain wheel scrolls as usual; dragging pans after zooming, double-click deliberately does nothing, `+` `-` zoom, `0` resets, arrow keys pan and Esc closes.
 - **Download**: `Download SVG` saves `mermaid-<timestamp>.svg` as well-formed XML (bare void tags such as `<br>` are self-closed, HTML entities become numeric and bare `&` is escaped), so browsers and design tools open it directly.
-- **Theme**: colours come from the active DSH theme tokens, so light / dark switches redraw immediately.
+- **Theme**: colours come from the active DSH theme tokens and are written as literal colours, so switching light / dark only rewrites those values in place — charts never flash or stutter, and downloads look right in any viewer.
 - **Failure**: a syntax error or an unavailable library falls back to the code block with the hint "Diagram render failed, showing source"; hover the hint for the parser's original message.
 - **Scope**: relies on the official `conversation.chat.markdown.fence` seat (available in DSH 0.2.2+). On runtimes without that seat the layer is simply never registered and replies keep the official code block, with no effect on other features.
 
@@ -322,7 +328,7 @@ dsh plugin --profile web remove @ycet/dsh-session-plus
 |---|---|
 | DSH | Desktop `0.2.2-rc.5` (verified against that build); retains legacy Web `menu` detection compatibility |
 | OS | Official Desktop frontend verified in browser fixtures; native Windows Desktop untested |
-| Mermaid diagrams | Relies on the official `conversation.chat.markdown.fence` hoc seat and the `require.async` chunk route (`/plugins/<id>/client.*.js?rev=`); without either, the official code block is kept silently. Rendering happens locally in the browser and makes no network calls |
+| Mermaid diagrams | Relies on the official `conversation.chat.markdown.fence` hoc seat and the `require.async` chunk route (`/plugins/<id>/client.*.js?rev=`); without either, the official code block is kept silently. Rendering happens locally in the browser and makes no network calls. Colours come from five `--dsw-alias-*` tokens (with built-in light/dark fallbacks) and are written into the SVG as literals; theme switches rewrite those literals in place |
 | Browser | Modern Chrome / Safari / Edge |
 | Theme switch | Relies on the official `settings.launcher` seat and the `role="menu"` popup structure; degrades silently when they change |
 | Settings gear | Relies on the official account-row structure (`data-inset` container plus the `[aria-haspopup="menu"]` trigger) and the `dsw-icon-settings-outline-medium` sprite; opening the panel prefers the `settings.launcher` internal store handle and degrades to menu clicks, only changing the tooltip when everything fails |
@@ -339,7 +345,7 @@ dsh plugin --profile web remove @ycet/dsh-session-plus
 npm test
 ```
 
-**93 unit tests + 39 browser regressions**. Browser tests require the official DSH runtime and Playwright supplied by the verification environment; plain `npm test` skips those 39 cases. Enable the isolated fixtures with the following command (no model calls):
+**101 unit tests + 45 browser regressions**. Browser tests require the official DSH runtime and Playwright supplied by the verification environment; plain `npm test` skips those 45 cases. Ten of them live in `test/desktop-browser.test.mjs`, a v0.6 / v0.7-era fixture that needs `SESSION_PLUS_TEST_DESKTOP_BROWSER=1` (the official `ModelSelect` no longer exports the way that fixture expects); the other 35 all pass on real Chrome. Enable the isolated fixtures with the following command (no model calls):
 
 ```bash
 SESSION_PLUS_TEST_RUNTIME="<path-to-extracted-desktop-dsh>" \

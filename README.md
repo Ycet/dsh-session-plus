@@ -9,7 +9,7 @@
 
 ![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)
 ![DSH](https://img.shields.io/badge/DSH-0.2.2--rc.5-blue?style=for-the-badge)
-![Version](https://img.shields.io/badge/Version-v0.9.0-blue?style=for-the-badge)
+![Version](https://img.shields.io/badge/Version-v0.9.1-blue?style=for-the-badge)
 
 </div>
 
@@ -25,7 +25,7 @@
 - 🪟 新建会话页标题栏补上 **Open In… 分体按钮**（官方只在对话页提供；固定定位在整组按钮最左侧，右侧面板展开时自动隐藏）
 - ⚙️ 侧栏底部账户行右侧常驻**设置齿轮**（直接复用 DSH 内置设置图标），点击直达「设置 → 通用」
 - 🌐 账户菜单「设置」上方新增**语言项**（官方地球图标 + 当前语言原生名），展开即可切换 DSH 支持的 8 种界面语言
-- 🧜 助手回复、用户消息与推理块里的 **mermaid 代码块自动渲染为 SVG 图**（内置 11.17.2 懒加载 chunk，图表 / 源码 / 复制 / 下载 SVG 四态工具条，实时跟随主题）
+- 🧜 助手回复、用户消息与推理块里的 **mermaid 代码块自动渲染为 SVG 图**（内置 11.17.2 懒加载 chunk，图表 / 源码 / 复制 / 下载 SVG 四态工具条；放大为卡片式浮层，按住 Ctrl / ⌘ 滚动滚轮或触控板捏合缩放、左键拖拽平移；切主题就地换色、零重绘）
 - ⚙️ 「设置 → 通用」里为以上**每一项**提供独立开关（直接复用官方 `Switch` 组件，样式与官方行一致），即时生效、可随时关掉
 
 > [!NOTE]
@@ -145,9 +145,12 @@
 | 懒加载 | 内置 mermaid `11.17.2`（MIT）作为独立 chunk，**首次出现 mermaid 图时才下载**；此后同一页面只加载一次，渲染串行排队 |
 | 流式输出 | 文本仍在流式生成时保留官方代码块，消息结束后自动换成图；不会出现半成品报错 |
 | 工具条 | 悬停图表右上角出现：`源码`（切回代码块）/ `复制 mermaid 源码` / `下载 SVG`（文件名 `mermaid-YYYYMMDD-HHmmss.svg`） |
-| 放大查看 | 点击图表（或聚焦后按 Enter / 空格）打开全屏浮层：`−` / 比例 / `+` / `✕`，支持 Esc 关闭、`+` `-` 缩放、`0` 复原；点浮层外空白也关闭 |
+| 放大查看 | 点击图表（或聚焦后按 Enter / 空格）打开**居中卡片**浮层（90% × 86%，圆角 + 突出阴影，背景半透明并轻微模糊），右上角图标工具条为缩小 / 比例 / 放大 / 适应窗口 / 关闭 |
+| 缩放交互 | **按住 Ctrl / ⌘** 滚动鼠标滚轮，或直接用触控板捏合缩放（10%–800%，以指针为锚点，高倍缩放同样有效）；普通滚轮照常滚动；放大后左键拖拽平移，也可用滚动条；**双击不做任何操作**（避免与拖拽手势冲突）；方向键平移 40px（Shift 120px） |
+| 浮层关闭 | `✕`、Esc、点击卡片外遮罩三选一；拖拽结束不会误触关闭；关闭后焦点回到图表 |
+| 形状配色 | 形状（矩形 / 菱形 / 便签等）使用**浅灰填充**（浅色主题 `#F1F3F5` 一带、深色主题 `#2C2C2E` 一带）与独立描边，与白色 / 深色卡片背景区分得开；颜色仍以字面量写进 SVG |
 | 下载兼容 | 保存的 SVG 是合法 XML：mermaid 输出的裸空元素（如 `<br>`）补成自闭合、HTML 实体转数字实体、裸 `&` 转义，用浏览器 / 设计工具直接打开不会报 tag mismatch |
-| 主题跟随 | 从 `--dsw-alias-*` 取色映射为 mermaid `themeVariables`；浅 / 深色切换时缓存失效并按新主题重绘 |
+| 主题跟随 | 从 `--dsw-alias-*` 取色映射为 mermaid `themeVariables`，渲染后 SVG 内保留**颜色字面量**（下载即正常）；切主题时按两套调色板的差异**就地替换字面量**，**不重新渲染、不闪回代码块、不产生布局跳变**（只有字体族变化才静默重绘一次） |
 | 失败降级 | 语法错误或 chunk 不可用时回落官方代码块 + 一行小字提示（悬停可看原始错误），不影响会话其它内容 |
 | 安全 | `securityLevel: "strict"`、`suppressErrorRendering: true`、`maxTextSize: 50000`；渲染出的 SVG 再做一次清洗（去 `<script>`、`on*` 事件属性与 `javascript:` 协议） |
 
@@ -162,10 +165,10 @@
 
 ```bash
 # Web 端
-dsh plugin --profile web add @ycet/dsh-session-plus@0.9.0
+dsh plugin --profile web add @ycet/dsh-session-plus@0.9.1
 
 # 桌面端：先完全退出 DeepSeek Harness，再用应用自带 CLI
-"<path-to-desktop-cli>" plugin --profile desktop add @ycet/dsh-session-plus@0.9.0
+"<path-to-desktop-cli>" plugin --profile desktop add @ycet/dsh-session-plus@0.9.1
 ```
 
 ### 2. 从本地源码安装
@@ -176,7 +179,7 @@ cd <absolute-path-to-plugin> && pnpm install
 # Web 端
 dsh plugin --profile web add "@ycet/dsh-session-plus@link:<absolute-path-to-plugin>"
 
-# 桌面端（当前版本：**v0.9.0**）
+# 桌面端（当前版本：**v0.9.1**）
 "<path-to-desktop-cli>" plugin --profile desktop add "@ycet/dsh-session-plus@link:<absolute-path-to-plugin>"
 ```
 
@@ -186,11 +189,11 @@ macOS 默认安装位置的 CLI 为 `/Applications/DeepSeek Harness.app/Contents
 
 ```bash
 # 方式一：GitHub 依赖（锁定版本 tag，需本机有 git）
-dsh plugin --profile web add "github:Ycet/dsh-session-plus#v0.9.0"
+dsh plugin --profile web add "github:Ycet/dsh-session-plus#v0.9.1"
 # 桌面端：把 --profile web 换成 --profile desktop（使用桌面端自带 CLI）
 
 # 方式二：Release 资产 tarball（无需 git）
-dsh plugin --profile web add "https://github.com/Ycet/dsh-session-plus/releases/download/v0.9.0/dsh-session-plus-0.9.0.tgz"
+dsh plugin --profile web add "https://github.com/Ycet/dsh-session-plus/releases/download/v0.9.1/dsh-session-plus-0.9.1.tgz"
 ```
 
 卸载同样需退出应用，再运行：
@@ -220,6 +223,8 @@ npm exec @deepseek-ai/dsh web
 
 <details>
 <summary>点击展开</summary>
+
+**v0.9.1**：mermaid 图表放大浮层改为**居中卡片**（90% × 86%、圆角 + 突出阴影、半透明遮罩 + 背景轻微模糊，右上角图标工具条：缩小 / 比例 / 放大 / 适应窗口 / 关闭）；新增**按住 Ctrl / ⌘ 的滚轮与触控板捏合缩放**（10%–800%、以指针为锚点，并修复了此前高倍缩放时锚点失效的问题；普通滚轮恢复为滚动）、放大后**左键拖拽平移**、方向键平移（**双击不做任何操作**，避免与拖拽手势冲突）；图表配色**始终写颜色字面量**（此前版本曾改成 `var(--sp-mmd-*)`，实测会让节点形状整块变黑、下载的 SVG 也异常，已改回）；切主题时按两套调色板差异就地替换 SVG 里的字面量，**不重新渲染 mermaid、不闪回代码块、不产生布局跳变**（只有字体族变化才在 400ms 防抖后静默重绘）。同时把图表形状改为**浅灰填充 + 独立描边**（浅色主题不再与白色卡片重合），并修复了放大浮层**缩放整体失效**的问题（`measure()` 拿不到初始宽度时按钮 / 滚轮同样没反应，现改为用实际宽度反推基准，双击已按产品要求彻底停用）；浏览器回归首次在真实 Chrome 上跑通（Playwright 夹具补齐 `--no-sandbox` 启动参数与 `@ycet/dsh-session-plus` 模块 id），并顺带修正了菜单定位在官方菜单自动翻转上 / 下时的误判。新增 5 个纯函数单测与 6 个浏览器回归（Ctrl/⌘ 滚轮与捏合、高倍缩放锚点、拖拽/方向键、卡片结构、换色不重绘、字体变化重绘），单元测试 96 → 101、浏览器回归 40 → 45，全量 146 项通过。
 
 **v0.9.0**：新增侧栏账户行**设置齿轮**（官方设置图标，一键直达「设置 → 通用」；打开设置优先走官方外壳内部 store 句柄，缺失时自动降级为「账户菜单 → 设置项」，再走通用设置导航；侧栏收起时隐藏）与账户菜单**语言切换**（紧贴「设置」上方，读取官方 locale 快照的 8 种语言，二级浮层带勾选，选完只收浮层、菜单保持打开）；账户菜单主题三态条改用官方太阳 / 月亮 / 显示器图标，槽位尺寸与选中态不变；「设置 → 通用」开关行由 4 行增为 6 行，order 改为 90.5 起步、步长 0.5，整体排在官方「更新渠道」行之上并给后续开关留位；新增 `lib/account-extras.js` 纯逻辑镜像与对应单测，以及账户行 / 语言行 / 主题图标浏览器回归。最后一个功能是**回复内 mermaid 流程图自动渲染**：走官方 `conversation.chat.markdown.fence` hoc 席位按语言分派（不动官方 Markdown 渲染器），内置 mermaid `11.17.2` 作为独立懒加载 chunk（首次出现图才下载），支持源码 / 复制 / 下载 SVG 三种操作与主题跟随，失败回落官方代码块；「设置 → 通用」开关行随之由 6 行增为 7 行（order 90.5–93.5，仍在官方「更新渠道」之上）。新增 `lib/mermaid.js` 纯逻辑镜像、`scripts/build-mermaid-chunk.mjs` 生成脚本与 mermaid 单测 / 浏览器回归。单元测试 86 → 96、浏览器回归 32 → 40，全量 136 项通过；mermaid 图表支持点击放大与合法 XML 下载。
 
@@ -303,9 +308,10 @@ dsh plugin --profile web remove @ycet/dsh-session-plus
 - **位置**：聊天流里语言标记为 `mermaid` 的围栏代码块原位（助手回复、用户消息、推理块都会处理）。
 - **行为**：消息结束（不再流式输出）后自动渲染为 SVG；渲染期间保留代码块，不会闪现半成品。
 - **工具条**：鼠标悬停图表右上角出现按钮——`源码` 切回代码块再点 `mermaid 图表` 切回图；`复制 mermaid 源码` 复制原文；`下载 SVG` 保存为 `mermaid-<时间戳>.svg`。
-- **放大查看**：点图表任意位置打开全屏浮层（`−` / 比例 / `+` / `✕`，Esc 关闭，`+` `-` 缩放，`0` 复原，点浮层外空白也关闭）。
+- **放大查看**：点图表任意位置打开居中卡片浮层；右上角工具条为缩小 / 比例 / 放大 / 适应窗口 / 关闭。
+- **缩放与平移**：按住 Ctrl / ⌘ 滚动滚轮，或用触控板捏合缩放（10%–800%，以指针为中心），普通滚轮照常滚动；放大后左键拖拽平移；双击不做任何操作；键盘 `+` `-` 调比例、`0` 复原、方向键平移、Esc 关闭。
 - **下载**：`下载 SVG` 保存为 `mermaid-<时间戳>.svg`，文件是合法 XML（裸 `<br>` 等空元素已补自闭合、HTML 实体转数字实体、裸 `&` 转义），可直接用浏览器或设计工具打开。
-- **主题**：图表配色取自当前 DSH 主题 token，切浅 / 深色即时重绘。
+- **主题**：图表配色取自当前 DSH 主题 token，并以颜色字面量写入 SVG（下载后在任何查看器里都正常）；切浅 / 深色时就地替换字面量、不重渲染，动画流畅、图表不闪。
 - **失败**：语法错误或图表库取不到时回落代码块，并显示一行「图表渲染失败，已显示源码」；鼠标停在该提示上可看到解析器给出的原始错误。
 - **边界**：走官方 `conversation.chat.markdown.fence` 席位（DSH 0.2.2 起提供）；该席位不存在的运行时里图标层不注册，回复保持官方代码块，不影响其它功能。
 
@@ -327,7 +333,7 @@ dsh plugin --profile web remove @ycet/dsh-session-plus
 | 推理等级滑条 | 依赖官方模型菜单「推理等级」行（`button[role="menuitem"]` + label/value span）与 `modelDirectories` 服务，结构变化时静默降级 |
 | 新建会话页按钮 | 依赖官方 `conversation.hero.options` 席位、标题栏官方「展开右侧面板」按钮（`[data-sidebar-right-expand]`，及其所在的 `[data-conversation-header-corner]` 容器）作为锚点，以及宿主路由 `GET /open-in-app/apps`、`POST /open-in-app/open`；任一缺失即静默不渲染。按钮是 `document.body` 上的固定定位节点，不依赖角落容器的排版 |
 | 通用设置开关 | 依赖官方 `settings.general.item` 席位与官方 `@deepseek-ai/dsh-client-ui-primitives` 的 `Switch`（原语缺失时退回自绘开关）；席位不存在时 6 行开关不出现，其余功能照常 |
-| mermaid 图表 | 依赖官方 `conversation.chat.markdown.fence` hoc 席位与 `require.async` chunk 投递（`/plugins/<id>/client.*.js?rev=`）；席位或 chunk 路由缺失时静默保留官方代码块。渲染在浏览器本地完成，不联网 |
+| mermaid 图表 | 依赖官方 `conversation.chat.markdown.fence` hoc 席位与 `require.async` chunk 投递（`/plugins/<id>/client.*.js?rev=`）；席位或 chunk 路由缺失时静默保留官方代码块。渲染在浏览器本地完成，不联网。配色取自 5 个 `--dsw-alias-*` token（缺失时回落内置浅/深默认值），颜色以字面量写进 SVG，切主题时按差异就地替换 |
 | 浏览器 | 现代 Chrome / Safari / Edge |
 
 ---
@@ -338,7 +344,7 @@ dsh plugin --profile web remove @ycet/dsh-session-plus
 npm test
 ```
 
-共 **96 项单元测试 + 40 项浏览器回归测试**。浏览器测试需要验收环境提供 DSH 官方运行时与 Playwright；普通 `npm test` 会跳过这 40 项。启用夹具的命令如下（仅操作临时页面，不调用模型）：
+共 **101 项单元测试 + 45 项浏览器回归测试**。浏览器测试需要验收环境提供 DSH 官方运行时与 Playwright；普通 `npm test` 会跳过这 45 项。其中 `test/desktop-browser.test.mjs` 的 10 项是 v0.6 / v0.7 时期的旧夹具用例（官方 `ModelSelect` 导出方式已变化），修复前需要额外用 `SESSION_PLUS_TEST_DESKTOP_BROWSER=1` 单独开启；其余 35 项在本机真实 Chrome 上全部通过。启用夹具的命令如下（仅操作临时页面，不调用模型）：
 
 ```bash
 SESSION_PLUS_TEST_RUNTIME="<path-to-extracted-desktop-dsh>" \

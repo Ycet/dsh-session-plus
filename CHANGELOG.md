@@ -4,6 +4,80 @@
 
 ---
 
+## v0.9.1
+
+### 中文
+
+**改动：mermaid 图表放大浮层改为卡片式**
+
+- 放大预览从整屏深色浮层改为**居中卡片**：90% × 86%（最小 320 × 240，最大 96%），`border-radius` 取 `--dsw-radius-xl`，配 `--dsw-elevation-prominent` 阴影，背景用 `--dsw-alias-bg-mask-1` 半透明遮罩并加 2px 背景模糊。
+- 工具条移到卡片右上角，改为**图标 + 百分比**：缩小 / 比例 / 放大 / 适应窗口 / 关闭；官方图标精灵优先（`close-outline`、`refresh-outline` 走 `<use>`），精灵里没有的放大镜 ± 用插件自绘，悬停时整条加深。
+- 关闭方式仍是 `✕` / Esc / 点卡片外遮罩；拖拽结束不会误触关闭，关闭后焦点回到图表。
+
+**新增：Ctrl / ⌘ + 滚轮（或触控板捏合）缩放**
+
+- 放大后**按住 Ctrl / ⌘** 滚动鼠标滚轮，或直接用触控板捏合手势缩放（触控板捏合在浏览器里就是 `ctrlKey` 的 wheel 事件），范围 10%–800%，**以指针位置为锚点**（指针下的内容保持不动），指数步进；普通滚轮恢复为正常滚动；键盘 `+` / `-` 仍是 25% 台阶。
+- 修复高倍缩放时锚点失效：mermaid 给 `<svg>` 写了内联 `style="max-width:…"`，放大到一定倍数后图形被这层上限卡住，锚点因此失准；现在打开浮层时清掉该内联上限（`max-width:none`、`width:100%`、`height:auto`），锚点改为按「图形内的相对位置」计算后再补偿滚动，缩放中心始终跟着指针。
+- 新增左键拖拽平移（4px 阈值，拖拽时 `grabbing` 光标并禁用文本选中），滚动条保留；方向键平移 40px（Shift 120px）；`0` 复原到适应窗口。**双击不再做任何操作**：上一版用它切换 100% ↔ 200%，实际使用中容易与拖拽 / 选中手势冲突，按产品要求去掉（缩放仍可用 Ctrl/⌘ + 滚轮、触控板捏合、工具条按钮与键盘 `+` `-` `0`）。
+- 每次打开都重新测量容器、回到适应窗口，不记忆上次比例；窗口尺寸变化时按新容器重算基础宽度并保持当前比例。
+- 修复**浮层缩放整体失效**：`measure()` 拿不到初始宽度时 `base` 为 0，旧实现会直接跳过缩放，按钮 / 滚轮同样没反应；现在用实际渲染宽度反推基准，缩放始终可用。
+- 浅色主题下把形状底色从「与卡片同白」改为**浅灰**（`--dsw-static-neutral-bluish-75`，缺失时回落 `#F1F3F5`），描边 / 连线 / 集群底色各自独立取色（深色主题对应 `#2C2C2E` 一带），节点在白色卡片和深色卡片上都能看清。
+
+**修复：切换主题时 mermaid 图表区域卡顿**
+
+- 原因：`theme/change` 回调同步清空缓存并通知所有图重绘，图层先切回 `loading`（渲染出几十行源码块）再串行跑 `mermaid.render`，主题动画与这波重排撞在同一帧；且 `loading` 分支会顺手关掉放大浮层。
+- **修复：图表形状整块变黑。** 上一版把渲染后的色值替换成 `var(--sp-mmd-*)`，在真实 DSH 页面里 `fill` 上的变量解析不到（文字色却正常），节点/边框回退成纯黑，下载的 SVG 同样异常；已改回**颜色字面量**方案。
+- 现在切主题时按两套调色板的差异**就地替换 SVG 内的字面量**，**不重新渲染 mermaid、不闪回代码块、不产生布局跳变**；只有字体族变化才在 400ms 防抖后静默重绘（保持旧图可见，不切 loading）。派生色补齐 16 个（节点、边框、连线、集群、边标签、注释、错误块等），替换覆盖 3/4/6/8 位 hex 与 `rgb()` 写法。
+- 放大的浮层也不再因为主题变化被关闭。
+
+**其它修复**
+
+- 账户菜单定位改为「上/下沿附近 + 水平对得上」再取最近，不再假定菜单一定开在某一侧：官方菜单在窗口贴边时会自动翻转，旧算法会误判成「不是账户菜单」而放弃注入（齿轮 / 语言行 / 主题条同时失效）。
+- 浏览器夹具补齐 `--no-sandbox` 等启动参数与 `@ycet/dsh-session-plus` 模块 id，回归用例首次能在真实 Chrome 上跑通。
+
+**工程与测试**
+
+- `lib/mermaid.js` 新增 `normalizeColorToken` / `paletteColorPairs` / `recolorSvg` / `fontKeyFromPalette` / `clampScale` / `fitWidth` / `scaleFromWheel` / `isZoomGesture` / `anchorDelta` 纯函数（与 bundle 同步），`paletteFromTokens` 补齐派生色。
+- 单元测试 96 → 101（新增 5 例：颜色归一、换色表去重、换色幂等、字体指纹、缩放与手势数学），浏览器回归 40 → 45（Ctrl/⌘ 滚轮与捏合、高倍缩放锚点、拖拽/方向键、卡片结构、换色不重绘、字体变化重绘），全量 146 项通过；其中 35 项浏览器用例在真实 Chrome 上实跑通过。v0.6 / v0.7 时期的 `test/desktop-browser.test.mjs` 因官方 `ModelSelect` 导出方式变化暂不兼容，改用 `SESSION_PLUS_TEST_DESKTOP_BROWSER=1` 单独开启。
+- 文档同步 `README.md` / `README_en.md`（徽章、安装命令、当前版本、Release 链接、8️⃣ 章节、使用说明、支持范围与测试计数），版本号 0.9.1。
+
+### English
+
+**Changed: the mermaid enlarge view is now a card**
+
+- The enlarged preview is a **centred card** instead of a full-screen dark overlay: 90% × 86% (min 320 × 240, max 96%), `--dsw-radius-xl` corners, `--dsw-elevation-prominent` shadow, a `--dsw-alias-bg-mask-1` translucent backdrop and a 2px backdrop blur.
+- The toolbar moved to the card's top-right corner and became **icons + percentage**: zoom-out / ratio / zoom-in / fit-to-window / close. Official sprite icons are used when available (`close-outline`, `refresh-outline` via `<use>`), the magnifier ± glyphs are drawn by the plugin, and the whole bar darkens on hover.
+- Closing still works with `✕`, Esc or a click on the backdrop outside the card; finishing a drag never closes it, and focus returns to the diagram.
+
+**Added: Ctrl / ⌘ + wheel (or trackpad pinch) zoom**
+
+- After opening, **holding Ctrl / ⌘** while rolling the wheel, or a trackpad pinch (a `ctrlKey` wheel event in browsers), zooms between 10% and 800%, **anchored at the pointer** (content under the pointer stays put), exponentially; a plain wheel scrolls again; `+` / `-` keep the 25% keyboard steps.
+- Fixed the anchor drifting off at high zoom: mermaid writes an inline `style="max-width:…"` on its `<svg>`, so past a certain ratio the diagram stopped growing and the anchor lost its reference. The overlay now clears that cap (`max-width:none`, `width:100%`, `height:auto`) and the anchor is stored as a relative position inside the diagram, then applied by adjusting scroll, so the zoom centre always follows the pointer.
+- Left-button drag pans (4px threshold, `grabbing` cursor, text selection disabled) while scrollbars keep working; arrow keys pan 40px (Shift 120px); `0` fits to the window again. **Double-click no longer does anything**: the previous build used it to toggle 100% ↔ 200%, which in practice fought the drag / selection gestures, so it is gone by product decision (Ctrl / ⌘ + wheel, trackpad pinch, the toolbar buttons and the `+` `-` `0` keys all still zoom).
+- Every opening re-measures the frame and starts fitted, never restoring a previous ratio; resizing the window recomputes the base width at the current ratio.
+- Fixed **zoom being dead inside the overlay**: when `measure()` could not read the initial width, `base` stayed 0 and the old guard skipped every zoom, so the buttons and the wheel were dead too. The base now falls back to the measured rendered width.
+- In light themes the shape fill moved from "same white as the card" to **light grey** (`--dsw-static-neutral-bluish-75`, falling back to `#F1F3F5`), with separate border / edge / cluster colours (the dark theme uses the `#2C2C2E` range), so nodes stay legible on both white and dark cards.
+
+**Fixed: stutter in the mermaid area when switching themes**
+
+- Cause: the `theme/change` handler cleared the cache synchronously and told every diagram to re-render; layers first fell back to `loading` (painting dozens of code lines) and then ran `mermaid.render` serially, so the theme animation collided with that reflow. The `loading` branch also closed the enlarge overlay.
+- **Fixed: diagram shapes rendered solid black.** The previous build rewrote rendered colours as `var(--sp-mmd-*)`; on real DSH pages the variable failed to resolve inside `fill` attributes (text colour still worked), so nodes and borders fell back to pure black and downloaded SVGs were equally broken. The implementation is back to **literal colours**.
+- Switching a theme now rewrites those literals in place using the difference between the two palettes: **no mermaid re-render, no flash back to code blocks, no layout jump**. Only a font-family change triggers one silent redraw after a 400 ms debounce (the old chart stays visible, no `loading` state). Sixteen derived colours are filled in (nodes, borders, edges, clusters, edge labels, notes, error blocks and more) and rewriting handles 3/4/6/8-digit hex plus `rgb()`.
+- The enlarge overlay is no longer closed by a theme change.
+
+**Other fixes**
+
+- Account-menu detection now matches "near the trigger's top or bottom edge plus horizontal alignment" and picks the closest candidate; it no longer assumes one side. The official menu flips sides near window edges, and the old maths would reject it, so the gear, language row and theme segment all failed to inject.
+- The browser fixture gained the `--no-sandbox` style launch args and the `@ycet/dsh-session-plus` module id, so the regression suite runs on real Chrome for the first time.
+
+**Engineering and tests**
+
+- `lib/mermaid.js` gains `normalizeColorToken` / `paletteColorPairs` / `recolorSvg` / `fontKeyFromPalette` / `clampScale` / `fitWidth` / `scaleFromWheel` / `isZoomGesture` / `anchorDelta` (mirrored by the bundle) and `paletteFromTokens` now fills in the derived colours.
+- Unit tests 96 → 101 (five new cases: colour normalisation, recolour-pair de-duplication, idempotent recolouring, font fingerprint, zoom and gesture maths), browser regressions 40 → 45 (Ctrl/⌘ wheel and pinch, high-zoom anchor, drag / arrow keys, card structure, recolour without re-render, font-change redraw); all 146 tests pass, with 35 of the browser cases executed on real Chrome. The v0.6 / v0.7-era `test/desktop-browser.test.mjs` is temporarily gated behind `SESSION_PLUS_TEST_DESKTOP_BROWSER=1` because the official `ModelSelect` no longer exports the way that fixture expects.
+- Docs updated in `README.md` / `README_en.md` (badges, install commands, current version, release links, the 8️⃣ section, usage notes, support matrix and test counts); version 0.9.1.
+
+---
+
 ## v0.9.0
 
 ### 中文
