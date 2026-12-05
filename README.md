@@ -9,7 +9,7 @@
 
 ![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)
 ![DSH](https://img.shields.io/badge/DSH-0.2.2--rc.5-blue?style=for-the-badge)
-![Version](https://img.shields.io/badge/Version-v0.9.1-blue?style=for-the-badge)
+![Version](https://img.shields.io/badge/Version-v0.10.0-blue?style=for-the-badge)
 
 </div>
 
@@ -17,7 +17,7 @@
 <!-- 预览图占位：仓库暂无 docs/preview.gif；补图后替换本注释为 <img src="docs/preview.gif" alt="dsh-session-plus 效果预览" width="720"> -->
 -->
 
-**dsh-session-plus** 是 [DeepSeek Harness](https://github.com/deepseek-ai)（DSH）的会话增强插件，提供七项轻量增强 + 一个统一开关面板：
+**dsh-session-plus** 是 [DeepSeek Harness](https://github.com/deepseek-ai)（DSH）的会话增强插件，提供九项轻量增强 + 一个统一开关面板：
 
 - 🏷 模型选择菜单顶部**实时展示**当前请求使用的模型提供商
 - 🎚 账户菜单最上方提供 `跟随系统 / 浅色 / 深色` **主题快捷切换**（react-bits Rubber Segment 动效）
@@ -26,6 +26,7 @@
 - ⚙️ 侧栏底部账户行右侧常驻**设置齿轮**（直接复用 DSH 内置设置图标），点击直达「设置 → 通用」
 - 🌐 账户菜单「设置」上方新增**语言项**（官方地球图标 + 当前语言原生名），展开即可切换 DSH 支持的 8 种界面语言
 - 🧜 助手回复、用户消息与推理块里的 **mermaid 代码块自动渲染为 SVG 图**（内置 11.17.2 懒加载 chunk，图表 / 源码 / 复制 / 下载 SVG 四态工具条；放大为卡片式浮层，按住 Ctrl / ⌘ 滚动滚轮或触控板捏合缩放、左键拖拽平移；切主题就地换色、零重绘）
+- 🪟 macOS 桌面端可**关闭侧栏半透明**（「设置 → 通用」开关，默认开启；只通过官方 `overrideTokens()` 叠一层 token，不注入 CSS，关闭立即还原）
 - ⚙️ 「设置 → 通用」里为以上**每一项**提供独立开关（直接复用官方 `Switch` 组件，样式与官方行一致），即时生效、可随时关掉
 
 > [!NOTE]
@@ -128,12 +129,12 @@
 
 | 特性 | 说明 |
 |---|---|
-| 位置 | 「设置 → 通用」，紧接官方「在使用官方模型 API 时上传 Session Log」行**下方**、官方「更新渠道」行**上方**（order 从 90.5 起、步长 0.5，整体落在 90 与 95 之间） |
-| 七项独立 | 提供商头部 / 账户菜单主题切换 / 推理等级滑条 / 新建会话页按钮 / 侧栏账户行设置齿轮 / 账户菜单语言切换 / mermaid 图表，各一个开关，互不影响 |
+| 位置 | 「设置 → 通用」，紧接官方「在使用官方模型 API 时上传 Session Log」行**下方**、官方「更新渠道」行**上方**（order 从 90.5 起、步长 0.5，九行整体落在 90 与 95 之间） |
+| 九项独立 | 提供商头部 / 账户菜单主题切换 / 推理等级滑条 / 新建会话页按钮 / 侧栏账户行设置齿轮 / 账户菜单语言切换 / mermaid 图表 / 关闭半透明侧边栏（仅 macOS 桌面端）/ 输入框提示词优化按钮，各一个开关，互不影响 |
 | 即时生效 | 关掉后对应 UI 与注入立即移除（定时器、监听、DOM、样式一并回收），重新打开立即回来，无需刷新或重启 |
 | 官方同款 | 直接复用官方 `@deepseek-ai/dsh-client-ui-primitives` 的 `Switch` 组件——与官方设置行同一组件、同一份 CSS（含 `corner-shape:round`），计算样式逐项一致；旧运行时没有该原语时退回自绘开关（CSS 镜像官方） |
 | 原生回退 | 关闭「推理等级滑条」后，官方原生「推理等级」行原样回来（行高、折行、内边距全部还原） |
-| 默认全开 | v0.9.0 新增的三项（齿轮 / 语言 / mermaid）也默认开启；偏好存在浏览器 `localStorage` 的 `dsh.session-plus.features.v1` |
+| 默认全开 | v0.9.0 新增的三项（齿轮 / 语言 / mermaid）与 v0.10.0 的「关闭半透明侧边栏」「优化提示词」也都默认开启；偏好存在浏览器 `localStorage` 的 `dsh.session-plus.features.v1` |
 | 容错 | `localStorage` 不可用或内容损坏时退回「全开」并在内存生效，不报错 |
 
 ### 8️⃣ mermaid 流程图自动渲染
@@ -154,6 +155,35 @@
 | 失败降级 | 语法错误或 chunk 不可用时回落官方代码块 + 一行小字提示（悬停可看原始错误），不影响会话其它内容 |
 | 安全 | `securityLevel: "strict"`、`suppressErrorRendering: true`、`maxTextSize: 50000`；渲染出的 SVG 再做一次清洗（去 `<script>`、`on*` 事件属性与 `javascript:` 协议） |
 
+### 9️⃣ 关闭半透明侧边栏（仅 macOS 桌面端）
+
+| 特性 | 说明 |
+|---|---|
+| 背景 | macOS 桌面应用用 Electron 原生毛玻璃（`vibrancy: "sidebar"`）让侧栏透出桌面；官方再用 `--dsw-specific-sidebar-tint`（半透明着色）与四层 `--dsw-specific-sidebar-wash-*` 渐变做出通透质感 |
+| 开关 | 「设置 → 通用」新增「关闭半透明侧边栏」，默认**开启**；开启后侧栏换成官方实心底色 `--dsw-specific-sidebar-fill`，不再透出桌面内容 |
+| 实现方式 | 只通过官方 `theme.overrideTokens()` 叠一层 token 覆盖（tint 指向实心填充色、四层 wash 置为 `transparent`），不注入 CSS、不改 DOM、不替换官方样式表 |
+| 主题跟随 | 覆盖值是「引用」而非具体颜色，切浅 / 深色时由官方填充色解析，无需重新应用、也没有重绘开销 |
+| 完全还原 | 关闭开关立即释放这一层覆盖，侧栏回到官方半透明外观（含渐变 wash） |
+| 仅 macOS 桌面端 | 依赖 `document.documentElement.dataset.platform === "darwin"`（官方桌面预加载脚本写入）；Windows / Linux 桌面与浏览器版 dsh web 上整行不显示 |
+| 兼容降级 | 运行时主题服务没有 `overrideTokens()`（旧版 DSH）时不显示该行，绝不注入全局 CSS 兜底 |
+| 边界 | 「新会话」按钮等控件自身的玻璃质感保持官方样式；侧栏收起态与右栏不在覆盖范围内 |
+
+### 🔟 输入框提示词优化按钮
+
+| 特性 | 说明 |
+|---|---|
+| 位置 | 输入框右下工具区，紧贴模型 / 推理档位之后、发送按钮之前（`conversation.input.right` 席位，order 60） |
+| 图标 | 填充型 sparkle 图标（`fill="currentColor"`，随手动悬停变主题色）；不使用需要描边的官方图标兜底，避免走样 |
+| 空态置灰 | 草稿为空或会话尚未选中模型时按钮置灰，鼠标悬停给出原因（「先输入内容，再优化」/「尚未选择模型」） |
+| 跟随当前模型 | 直接读会话模型目录的当前选择：**用你此刻选的模型与推理等级**发起请求，不额外复制一份模型设置 |
+| 一键改写 | 点击后按钮转圈、草稿原地不动；结果回来后**整段替换**输入框内容，语言不变、意图与信息量不变，只做清晰化与适度结构化 |
+| 一次撤销 | 替换走官方 `inputActions.insertText`（等价于一次粘贴），**按一次 Ctrl/⌘+Z 精确回到优化前的原文**，不是连用户此前的输入一起回退 |
+| 空结果保护 | 模型返回空、或与原文一致时**保留原文**，绝不因空结果清空输入框 |
+| 行内提示 | 失败 / 超时 / 无变化在输入框下方弹一条 12px 提示，4 秒后自动消失，不改动草稿 |
+| 拒绝污染会话 | 请求由宿主半区直连 `llm.stream` 发出，**不写入任何会话消息或事件**，聊天记录保持干净 |
+| 超时与上限 | 客户端 30 秒、宿主 25 秒后放弃并提示超时；输出 token 预算按原文长度动态计算（不算产品上限） |
+| 安全降级 | 宿主路由只接受同源 / 受信主机请求（跨站直接 403）；模型服务不可用时提示「模型服务当前不可用」；设置里关掉开关后按钮立即消失 |
+
 ---
 
 ## 🚀 快速开始
@@ -165,10 +195,10 @@
 
 ```bash
 # Web 端
-dsh plugin --profile web add @ycet/dsh-session-plus@0.9.1
+dsh plugin --profile web add @ycet/dsh-session-plus@0.10.0
 
 # 桌面端：先完全退出 DeepSeek Harness，再用应用自带 CLI
-"<path-to-desktop-cli>" plugin --profile desktop add @ycet/dsh-session-plus@0.9.1
+"<path-to-desktop-cli>" plugin --profile desktop add @ycet/dsh-session-plus@0.10.0
 ```
 
 ### 2. 从本地源码安装
@@ -179,7 +209,7 @@ cd <absolute-path-to-plugin> && pnpm install
 # Web 端
 dsh plugin --profile web add "@ycet/dsh-session-plus@link:<absolute-path-to-plugin>"
 
-# 桌面端（当前版本：**v0.9.1**）
+# 桌面端（当前版本：**v0.10.0**）
 "<path-to-desktop-cli>" plugin --profile desktop add "@ycet/dsh-session-plus@link:<absolute-path-to-plugin>"
 ```
 
@@ -189,11 +219,11 @@ macOS 默认安装位置的 CLI 为 `/Applications/DeepSeek Harness.app/Contents
 
 ```bash
 # 方式一：GitHub 依赖（锁定版本 tag，需本机有 git）
-dsh plugin --profile web add "github:Ycet/dsh-session-plus#v0.9.1"
+dsh plugin --profile web add "github:Ycet/dsh-session-plus#v0.10.0"
 # 桌面端：把 --profile web 换成 --profile desktop（使用桌面端自带 CLI）
 
 # 方式二：Release 资产 tarball（无需 git）
-dsh plugin --profile web add "https://github.com/Ycet/dsh-session-plus/releases/download/v0.9.1/dsh-session-plus-0.9.1.tgz"
+dsh plugin --profile web add "https://github.com/Ycet/dsh-session-plus/releases/download/v0.10.0/dsh-session-plus-0.10.0.tgz"
 ```
 
 卸载同样需退出应用，再运行：
@@ -223,6 +253,8 @@ npm exec @deepseek-ai/dsh web
 
 <details>
 <summary>点击展开</summary>
+
+**v0.10.0**：macOS 桌面端的左侧栏原本借助 Electron 原生毛玻璃透出桌面背景，新增「**关闭半透明侧边栏**」开关（位于「设置 → 通用」官方「更新渠道」行之前，第 8 行，默认开启）——开启后侧栏改用官方实心底色 `--dsw-specific-sidebar-fill`、四层洗色渐变置空，不再透出桌面内容；实现只通过官方 `ctx.theme.overrideTokens()` 叠一层 token 覆盖，不注入 CSS、不改 DOM，切浅 / 深色时覆盖值由官方填充色解析、无需重绘，关闭开关立即完整还原官方半透明外观（含渐变）；该开关仅在 macOS 桌面应用出现（依据官方预加载脚本写入的 `data-platform="darwin"`），Windows / Linux 桌面与浏览器版 dsh web 上整行隐藏，运行时主题服务没有 `overrideTokens()` 的旧版 DSH 同样隐藏、不注入任何兜底样式。同一版本还新增「**优化提示词**」按钮：位于输入框内模型胶囊左侧（官方 `conversation.input.right` 席位，order 60），用当前模型与思考等级把整段草稿就地改写——保持原语言、原意图、原详细度，只让表达更清晰；替换走 `inputActions.insertText()`，一次 Ctrl / ⌘ + Z 精确回到优化前；空结果或与原文一致视为「未产生变化」并保留原文；成功 / 失败 / 超时都在输入框下方给一行行内提示，4 秒自动消失；请求由宿主半区 `POST /session-plus/api/prompt-optimize` 处理且只调 `llm.stream()`、不向会话追加任何事件，优化动作不在对话里留痕。开关行因此由 7 行增为 9 行（order 90.5–94.5，仍在官方「更新渠道」之上），单元测试 101 → 166、浏览器回归 45 → 49，全量 215 项通过。
 
 **v0.9.1**：mermaid 图表放大浮层改为**居中卡片**（90% × 86%、圆角 + 突出阴影、半透明遮罩 + 背景轻微模糊，右上角图标工具条：缩小 / 比例 / 放大 / 适应窗口 / 关闭）；新增**按住 Ctrl / ⌘ 的滚轮与触控板捏合缩放**（10%–800%、以指针为锚点，并修复了此前高倍缩放时锚点失效的问题；普通滚轮恢复为滚动）、放大后**左键拖拽平移**、方向键平移（**双击不做任何操作**，避免与拖拽手势冲突）；图表配色**始终写颜色字面量**（此前版本曾改成 `var(--sp-mmd-*)`，实测会让节点形状整块变黑、下载的 SVG 也异常，已改回）；切主题时按两套调色板差异就地替换 SVG 里的字面量，**不重新渲染 mermaid、不闪回代码块、不产生布局跳变**（只有字体族变化才在 400ms 防抖后静默重绘）。同时把图表形状改为**浅灰填充 + 独立描边**（浅色主题不再与白色卡片重合），并修复了放大浮层**缩放整体失效**的问题（`measure()` 拿不到初始宽度时按钮 / 滚轮同样没反应，现改为用实际宽度反推基准，双击已按产品要求彻底停用）；浏览器回归首次在真实 Chrome 上跑通（Playwright 夹具补齐 `--no-sandbox` 启动参数与 `@ycet/dsh-session-plus` 模块 id），并顺带修正了菜单定位在官方菜单自动翻转上 / 下时的误判。新增 5 个纯函数单测与 6 个浏览器回归（Ctrl/⌘ 滚轮与捏合、高倍缩放锚点、拖拽/方向键、卡片结构、换色不重绘、字体变化重绘），单元测试 96 → 101、浏览器回归 40 → 45，全量 146 项通过。
 
@@ -315,6 +347,13 @@ dsh plugin --profile web remove @ycet/dsh-session-plus
 - **失败**：语法错误或图表库取不到时回落代码块，并显示一行「图表渲染失败，已显示源码」；鼠标停在该提示上可看到解析器给出的原始错误。
 - **边界**：走官方 `conversation.chat.markdown.fence` 席位（DSH 0.2.2 起提供）；该席位不存在的运行时里图标层不注册，回复保持官方代码块，不影响其它功能。
 
+### 关闭半透明侧边栏（仅 macOS 桌面端）
+
+- **位置**：「设置 → 通用」最后一项（官方「更新渠道」行上方），仅在 macOS 桌面应用中出现。
+- **默认**：开启——升级到 0.10.0 后侧栏即为不透明，不再透出桌面壁纸或窗口内容。
+- **关闭**：关掉开关立即恢复官方半透明外观；切浅色 / 深色时侧栏底色自动跟随，无需重新开关。
+- **边界**：只改侧栏底色与洗色渐变；「新会话」按钮等控件自身的玻璃质感、侧栏收起态与右侧面板保持官方样式。
+
 ### 通用设置开关
 
 - **位置**：「设置 → 通用」，官方「在使用官方模型 API 时上传 Session Log」行下方、官方「更新渠道」行上方。
@@ -332,7 +371,8 @@ dsh plugin --profile web remove @ycet/dsh-session-plus
 | 账户菜单语言 | 依赖官方账户菜单「设置」项与 `locale` 服务的 `getSnapshot()` / `setLocale()`；任一缺失时静默不注入 |
 | 推理等级滑条 | 依赖官方模型菜单「推理等级」行（`button[role="menuitem"]` + label/value span）与 `modelDirectories` 服务，结构变化时静默降级 |
 | 新建会话页按钮 | 依赖官方 `conversation.hero.options` 席位、标题栏官方「展开右侧面板」按钮（`[data-sidebar-right-expand]`，及其所在的 `[data-conversation-header-corner]` 容器）作为锚点，以及宿主路由 `GET /open-in-app/apps`、`POST /open-in-app/open`；任一缺失即静默不渲染。按钮是 `document.body` 上的固定定位节点，不依赖角落容器的排版 |
-| 通用设置开关 | 依赖官方 `settings.general.item` 席位与官方 `@deepseek-ai/dsh-client-ui-primitives` 的 `Switch`（原语缺失时退回自绘开关）；席位不存在时 6 行开关不出现，其余功能照常 |
+| 通用设置开关 | 依赖官方 `settings.general.item` 席位与官方 `@deepseek-ai/dsh-client-ui-primitives` 的 `Switch`（原语缺失时退回自绘开关）；席位不存在时 8 行开关不出现，其余功能照常 |
+| 关闭半透明侧边栏 | 依赖官方 `theme.overrideTokens()`、`--dsw-specific-sidebar-{fill,tint,wash-*}` token 与桌面预加载脚本写入的 `data-platform="darwin"`。DSH 升级若重命名这些内部 token，表现是覆盖失效、侧栏恢复半透明（不会崩溃），设置项仍在；主题服务缺少 `overrideTokens()` 时该行整体隐藏 |
 | mermaid 图表 | 依赖官方 `conversation.chat.markdown.fence` hoc 席位与 `require.async` chunk 投递（`/plugins/<id>/client.*.js?rev=`）；席位或 chunk 路由缺失时静默保留官方代码块。渲染在浏览器本地完成，不联网。配色取自 5 个 `--dsw-alias-*` token（缺失时回落内置浅/深默认值），颜色以字面量写进 SVG，切主题时按差异就地替换 |
 | 浏览器 | 现代 Chrome / Safari / Edge |
 
@@ -344,7 +384,7 @@ dsh plugin --profile web remove @ycet/dsh-session-plus
 npm test
 ```
 
-共 **101 项单元测试 + 45 项浏览器回归测试**。浏览器测试需要验收环境提供 DSH 官方运行时与 Playwright；普通 `npm test` 会跳过这 45 项。其中 `test/desktop-browser.test.mjs` 的 10 项是 v0.6 / v0.7 时期的旧夹具用例（官方 `ModelSelect` 导出方式已变化），修复前需要额外用 `SESSION_PLUS_TEST_DESKTOP_BROWSER=1` 单独开启；其余 35 项在本机真实 Chrome 上全部通过。启用夹具的命令如下（仅操作临时页面，不调用模型）：
+共 **166 项单元测试 + 49 项浏览器回归测试**。浏览器测试需要验收环境提供 DSH 官方运行时与 Playwright；普通 `npm test` 会跳过这 49 项。其中 `test/desktop-browser.test.mjs` 的 10 项是 v0.6 / v0.7 时期的旧夹具用例（官方 `ModelSelect` 导出方式已变化），修复前需要额外用 `SESSION_PLUS_TEST_DESKTOP_BROWSER=1` 单独开启；其余 39 项在本机真实 Chrome 上全部通过。启用夹具的命令如下（仅操作临时页面，不调用模型）：
 
 ```bash
 SESSION_PLUS_TEST_RUNTIME="<path-to-extracted-desktop-dsh>" \
@@ -379,8 +419,10 @@ node --test test/*.test.mjs
 - **在应用中打开（真实 DOM）**：空会话页出现且固定定位在整组按钮最左侧（`dsh-better-sidebar` / `dsh-awesome-hud` 站位块在右侧且不重叠、8px 间距、垂直居中）、邻居按钮消失后重新贴齐、发出消息后卸载且不残留宿主节点、右侧面板展开隐藏 / 收起恢复、主按钮请求体正确、应用菜单切换并写入偏好、失败提示自动消失
 - **mermaid 图表（离线）**：门控真值表（关开关 / 流式 / 空代码块 / 非字符串）、主题 token 到 `themeVariables` 的映射与空值回落、主题指纹、SVG 清洗（去脚本 / 事件属性 / `javascript:`、补 `xmlns`）、下载文件名、缓存键与容量裁剪、错误摘要压缩与截断
 - **mermaid 图表（真实 DOM）**：流式期间透出代码块且不加载 chunk、结束后替换为 SVG、chunk 单例复用、图表 / 源码来回切换、复制写入剪贴板并短暂提示、语法错误与 chunk 失败回落代码块并提示、主题变化清缓存重绘、关开关后回到代码块且不再加载 chunk
-- **功能开关（真实 DOM）**：7 行开关落在官方上传行之后、官方「更新渠道」行之前且顺序稳定，开关复用官方 `Switch` 且与官方参照件的计算样式逐项一致；关闭提供商头部 / 推理滑条 / 主题三态条 / 新会话按钮 / 齿轮 / 语言行 / mermaid 图表后即时移除，重新开启即时恢复（含滑条关闭后官方行的行高、折行、内边距逐项还原）
-- **浏览器半区注册面**：`conversation.input.overlay` 一条 + `conversation.input.right` 一条 + `conversation.hero.options` 一条 + `conversation.chat.markdown.fence`（key=`mermaid`）一条 + `settings.general.item` 七行注册、85 个词典键、样式 effect、模型服务 / 主题服务缺失时的降级；并守护 v0.8.0 下线的选文插入功能（注册点、文案键、样式类）不得复活
+- **关闭半透明侧边栏（离线）**：token 载荷结构（tint 引用官方填充色、四层 wash 清空）、平台与能力判定矩阵、伪 DOM 与无 DOM 下的平台读取
+- **关闭半透明侧边栏（真实 DOM）**：macOS 桌面端启动即覆盖一次并写入 body 内联变量、切主题沿用同一引用、关闭开关释放覆盖并清空变量、重新打开再叠一层、Windows 桌面端与 Web 端完全不覆盖且整行隐藏、主题服务缺少 `overrideTokens()` 时隐藏且不注入
+- **功能开关（真实 DOM）**：8 行开关落在官方上传行之后、官方「更新渠道」行之前且顺序稳定，开关复用官方 `Switch` 且与官方参照件的计算样式逐项一致；关闭提供商头部 / 推理滑条 / 主题三态条 / 新会话按钮 / 齿轮 / 语言行 / mermaid 图表 / 关闭半透明侧边栏后即时移除，重新开启即时恢复（含滑条关闭后官方行的行高、折行、内边距逐项还原）
+- **浏览器半区注册面**：`conversation.input.overlay` 一条 + `conversation.input.right` 两条（推理滑条 order 40、提示词优化按钮 order 60）+ `conversation.hero.options` 一条 + `conversation.chat.markdown.fence`（key=`mermaid`）一条 + `settings.general.item` 九行注册、100 个词典键、样式 effect、模型服务 / 主题服务缺失时的降级；并守护 v0.8.0 下线的选文插入功能（注册点、文案键、样式类）不得复活
 
 ---
 
@@ -389,13 +431,16 @@ node --test test/*.test.mjs
 ```text
 dsh-session-plus/
 ├── lib/
-│   ├── client.js        # 浏览器半区：提供商头部 + 主题切换 + 推理滑条 + 新会话打开按钮 + 设置齿轮 + 语言行 + 开关面板（单 bundle）
-│   ├── index.js         # 宿主半区：刻意保留的空 apply（让浏览器半区被 dsh-client-modules 发现）
+│   ├── client.js        # 浏览器半区：提供商头部 + 主题切换 + 推理滑条 + 新会话打开按钮 + 设置齿轮 + 语言行 + mermaid 图表 + 关闭半透明侧边栏 + 提示词优化按钮 + 开关面板（单 bundle）
+│   ├── index.js         # 宿主半区：提示词优化的模型调用路由（让浏览器半区被 dsh-client-modules 发现）
 │   ├── label.js         # 提供商名解析纯函数（可单测）
 │   ├── rubber.js        # Rubber Segment 几何与动效数学（可单测）
 │   ├── account-menu.js  # 账户菜单落点识别纯几何（可单测）
 │   ├── account-extras.js # 账户行齿轮与语言行的纯逻辑镜像（语言快照清洗 / 导航下标 / 收起态，可单测）
 │   ├── mermaid.js       # mermaid 门控 / 主题映射 / SVG 清洗 / 缓存裁剪纯函数（可单测）
+│   ├── sidebar-opaque.js # 关闭半透明侧边栏的 token 载荷、平台判定与生效条件（可单测）
+│   ├── prompt-optimize.js # 提示词优化的纯逻辑：提示词、token 预算、归一化、结果分类、detect 长度（可单测）
+│   ├── trust.js         # 宿主路由的信任围栏：回环 / 受信主机 / 跨站拒绝（可单测）
 │   └── client.mermaid-11.17.2.js # mermaid 11.17.2 懒加载 chunk（构建产物，勿手改）
 ├── scripts/
 │   └── build-mermaid-chunk.mjs # 从 npm 包重建 chunk（sha256 校验 + MIT 头注释）

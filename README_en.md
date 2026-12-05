@@ -9,7 +9,7 @@
 
 ![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)
 ![DSH](https://img.shields.io/badge/DSH-0.2.2--rc.5-blue?style=for-the-badge)
-![Version](https://img.shields.io/badge/Version-v0.9.1-blue?style=for-the-badge)
+![Version](https://img.shields.io/badge/Version-v0.10.0-blue?style=for-the-badge)
 
 </div>
 
@@ -17,7 +17,7 @@
 <!-- Preview placeholder: docs/preview.gif is not in the repo yet; replace this comment with <img src="docs/preview.gif" alt="dsh-session-plus preview" width="720"> once added. -->
 -->
 
-**dsh-session-plus** is a session enhancement plugin for [DeepSeek Harness](https://github.com/deepseek-ai) (DSH) that adds seven lightweight boosts plus one switch panel:
+**dsh-session-plus** is a session enhancement plugin for [DeepSeek Harness](https://github.com/deepseek-ai) (DSH) that adds nine lightweight boosts plus one switch panel:
 
 - 🏷 **Show** the active model provider at the top of the model selection menu, in real time
 - 🎚 A `System / Light / Dark` **theme shortcut** at the very top of the account menu (react-bits Rubber Segment motion)
@@ -26,6 +26,8 @@
 - ⚙️ A **settings gear** at the right end of the sidebar account row (the official DSH settings icon), opening Settings → General in one click
 - 🌐 A **language item** above Settings in the account menu (official globe icon plus the current language's native name), expanding into all eight languages DSH ships
 - 🧜 **Mermaid fences in replies render inline as SVG** (mermaid 11.17.2 in its own lazy chunk; diagram / source / copy / download toolbar; a card-style enlarge view where Ctrl / ⌘ + wheel or a trackpad pinch zooms, with drag panning; colours stay literal, so a theme switch recolours in place without re-rendering)
+- 🪟 **Disable the translucent sidebar** on macOS desktops (a Settings → General switch, on by default; implemented as a single official `overrideTokens()` layer with no injected CSS, and turning it off restores the official look)
+- ✨ An **Optimize prompt button** left of the model chip in the composer: rewrites the draft in place with the conversation's current model and reasoning effort, and one Ctrl / ⌘ + Z puts the original back
 - ⚙️ **One switch per feature** under Settings → General (the official `Switch` component itself, so the look matches the official rows), applied instantly
 
 > [!NOTE]
@@ -129,12 +131,12 @@
 
 | Trait | Behaviour |
 |---|---|
-| Position | Settings → General, directly **below** the official "Upload Session Log when using the official model API" row and **above** the official "Update channel" row (orders 90.5–93, step 0.5, leaving room for later switches) |
-| Seven independent switches | Provider header · account-menu theme switch · effort slider · new-session button · sidebar settings gear · account-menu language picker · mermaid diagrams — one switch each |
+| Position | Settings → General, directly **below** the official "Upload Session Log when using the official model API" row and **above** the official "Update channel" row (orders 90.5–94, step 0.5, leaving room for later switches) |
+| Nine independent switches | Provider header · account-menu theme switch · effort slider · new-session button · sidebar settings gear · account-menu language picker · mermaid diagrams · opaque sidebar (macOS desktop only) · prompt-optimize button — one switch each |
 | Instant | Turning one off removes its UI and injections immediately (timers, listeners, DOM, styles are all released); turning it back on restores it — no reload, no restart |
 | Official look | Renders the official `@deepseek-ai/dsh-client-ui-primitives` `Switch` directly — the same component and CSS as the official settings rows (including `corner-shape:round`), so every computed style matches. On older runtimes without that primitive it falls back to a self-drawn switch whose CSS mirrors the official one |
 | Native fallback | Turning the effort slider off restores the official `Reasoning effort` row exactly (height, wrapping, padding) |
-| On by default | All three new switches (gear, language, mermaid) start on; the preference lives in browser `localStorage` under `dsh.session-plus.features.v1` |
+| On by default | All three v0.9.0 switches (gear, language, mermaid) plus the two v0.10.0 switches (opaque sidebar, optimize prompt) start on; the preference lives in browser `localStorage` under `dsh.session-plus.features.v1` |
 | Fault-tolerant | Unavailable or corrupt `localStorage` falls back to "everything on" in memory without throwing |
 
 ### 8️⃣ Mermaid Diagrams Rendered Inline
@@ -155,6 +157,35 @@
 | Failure | A syntax error or an unavailable chunk falls back to the official code block plus one hint line (hover it for the original parser error); the rest of the conversation is unaffected |
 | Safety | `securityLevel: "strict"`, `suppressErrorRendering: true`, `maxTextSize: 50000`; the produced SVG is additionally sanitised (no `<script>`, no `on*` handlers, no `javascript:` URLs) |
 
+### 9️⃣ Opaque Sidebar (macOS desktop only)
+
+| Trait | Behaviour |
+|---|---|
+| Why it is translucent | On macOS the Electron window uses native vibrancy (`vibrancy: "sidebar"`) and DSH tints the sidebar with the half-transparent `--dsw-specific-sidebar-tint` plus four `--dsw-specific-sidebar-wash-*` gradient layers, so the desktop shows through |
+| The switch | A new "Disable translucent sidebar" row in Settings → General, **on by default**; when on the sidebar uses the official solid `--dsw-specific-sidebar-fill` and the desktop no longer shows through |
+| How it works | Only the official `theme.overrideTokens()` is layered once (the tint points at the solid fill colour, the four wash layers become `transparent`); no injected CSS, no DOM edits, no stylesheet replacement |
+| Theme following | The override **references** the official fill colour instead of hard-coding one, so light / dark switches resolve automatically with nothing to re-apply and no repaint cost |
+| Full restore | Turning the switch off disposes that layer immediately and the sidebar returns to the official translucent look, gradient included |
+| macOS desktop only | Requires `document.documentElement.dataset.platform === "darwin"`, written by the official desktop preload script; the row is hidden on Windows / Linux desktops and in the browser build of dsh web |
+| Graceful degradation | When the runtime theme service has no `overrideTokens()` (older DSH) the row is hidden and no global CSS fallback is injected |
+| Scope | Controls such as the "New session" button keep their official glass styling; the collapsed sidebar and right panel are not overridden |
+
+### 🔟 Optimize Prompt Button
+
+| Feature | Detail |
+|---|---|
+| Where | Sits left of the model chip inside the composer (the official `conversation.input.right` seat, order 60), on both the session page and the new-session page |
+| Icon | A three-point sparkle drawn by the plugin (filled, 16×16), aligned with the other composer controls |
+| Disabled state | Stays greyed out while the draft is empty, while a request is in flight, or when the session has no routable model |
+| Uses the current model | Sends the draft to the model and reasoning effort this conversation is routed to — no fixed route, no extra model config |
+| One-click rewrite | The whole draft is rewritten in place: same language, same intent, same level of detail, only clearer wording and light structure |
+| One undo | One Ctrl / ⌘ + Z restores the exact pre-optimization draft (the replacement goes through `inputActions.insertText`, so it lands in lexical history as a single step instead of merging into the previous entry) |
+| Empty-result protection | An empty or identical reply counts as "no change" — the original text stays and a short notice explains it, so a bad response can never wipe the draft |
+| Inline notice | Success, no-change, failure and timeout all surface as a one-line notice just below the composer card, auto-dismissing after 4 seconds without touching the draft |
+| No session pollution | The request calls `llm.stream()` on the host half and appends nothing to the session, so no extra message, event or log line appears in the transcript |
+| Timeouts and limits | Client gives up after 30 seconds and the host after 25 (both end in the same timeout notice); the body cap is 400 000 characters, and the output budget scales with the source length |
+| Graceful degradation | Missing model service, unknown route, non-loopback or cross-site request, unavailable `llm` service or a broken rewrite each degrade to a notice instead of throwing |
+
 ---
 
 ## 🚀 Quick Start
@@ -166,10 +197,10 @@
 
 ```bash
 # Web
-dsh plugin --profile web add @ycet/dsh-session-plus@0.9.1
+dsh plugin --profile web add @ycet/dsh-session-plus@0.10.0
 
 # Desktop: fully quit DeepSeek Harness, then use its bundled CLI
-"<path-to-desktop-cli>" plugin --profile desktop add @ycet/dsh-session-plus@0.9.1
+"<path-to-desktop-cli>" plugin --profile desktop add @ycet/dsh-session-plus@0.10.0
 ```
 
 ### 2. Install from local source
@@ -180,7 +211,7 @@ cd <absolute-path-to-plugin> && pnpm install
 # Web
 dsh plugin --profile web add "@ycet/dsh-session-plus@link:<absolute-path-to-plugin>"
 
-# Desktop (current version: **v0.9.1**)
+# Desktop (current version: **v0.10.0**)
 "<path-to-desktop-cli>" plugin --profile desktop add "@ycet/dsh-session-plus@link:<absolute-path-to-plugin>"
 ```
 
@@ -190,11 +221,11 @@ The default macOS CLI is `/Applications/DeepSeek Harness.app/Contents/Resources/
 
 ```bash
 # Option 1: GitHub dependency (pinned to a release tag; requires git)
-dsh plugin --profile web add "github:Ycet/dsh-session-plus#v0.9.1"
+dsh plugin --profile web add "github:Ycet/dsh-session-plus#v0.10.0"
 # Desktop: replace --profile web with --profile desktop (using the desktop-bundled CLI)
 
 # Option 2: Release asset tarball (no git required)
-dsh plugin --profile web add "https://github.com/Ycet/dsh-session-plus/releases/download/v0.9.1/dsh-session-plus-0.9.1.tgz"
+dsh plugin --profile web add "https://github.com/Ycet/dsh-session-plus/releases/download/v0.10.0/dsh-session-plus-0.10.0.tgz"
 ```
 
 To uninstall, quit the app first, then run:
@@ -224,6 +255,8 @@ After restart, open any session:
 
 <details>
 <summary>Expand</summary>
+
+**v0.10.0**: macOS desktop sidebars were translucent because the Electron window uses native vibrancy and DSH tints the column with a half-transparent token plus gradient washes, letting the desktop show through. A new **Disable translucent sidebar** switch (eighth row in Settings → General, above the official Update channel row, on by default) makes the column use the official solid `--dsw-specific-sidebar-fill` and clears the four wash layers. It is implemented purely as one layer through the official `ctx.theme.overrideTokens()` — no injected CSS, no DOM edits — and because the override references the official fill colour, light / dark switches need no re-apply and cost no repaint. Turning the switch off restores the official translucent look exactly. The row only appears in the macOS desktop app (guarded by `data-platform="darwin"` from the official preload script) and is hidden on Windows / Linux desktops and in the browser build of dsh web, as well as on older DSH runtimes whose theme service lacks `overrideTokens()` (no fallback CSS is injected). The same release adds an **Optimize prompt** button left of the model chip in the composer (the official `conversation.input.right` seat, order 60): it rewrites the whole draft in place with the conversation's current model and reasoning effort, keeping the original language, intent and level of detail while making the wording clearer; the replacement goes through `inputActions.insertText()`, so one Ctrl / ⌘ + Z restores the exact pre-optimization draft; an empty or identical reply counts as "no change" and keeps the original; success, failure and timeout all surface as a one-line notice below the composer card that auto-dismisses after four seconds; the request is served by the host half at `POST /session-plus/api/prompt-optimize`, which only calls `llm.stream()` and appends nothing to the session. The switch group therefore grows from seven to nine rows (orders 90.5–94.5, still above the official Update channel row); unit tests 101 → 166, browser regressions 45 → 49, all 215 tests pass.
 
 **v0.9.1**: the mermaid enlarge view becomes a **centred card** (90% × 86%, rounded corners, prominent shadow, translucent backdrop with a slight blur, icon toolbar with zoom-out / ratio / zoom-in / fit-to-window / close); adds **Ctrl / ⌘ + wheel and trackpad-pinch zoom** (10%–800%, anchored at the pointer, and fixes the anchor drifting away once zoomed in far; a plain wheel scrolls again), **left-button drag panning** and arrow-key panning (**double-click deliberately does nothing**, so it cannot fight the drag gesture); diagram colours stay as **literal hex values** (an earlier build wrapped them in `var(--sp-mmd-*)`, which turned node shapes solid black on real DSH and produced broken downloads, so it was reverted); switching the theme now rewrites those literals in place, so **mermaid is never re-rendered, never flashes back to code blocks and never changes layout** (only a font-family change triggers one debounced silent redraw after 400 ms). Adds five pure-function unit tests and six browser regressions (Ctrl/⌘ wheel and pinch, high-zoom anchor, drag / arrow keys, card structure, recolour without re-render, font-change redraw): unit tests 96 → 101, browser regressions 40 → 45, all 146 tests pass.
 
@@ -316,6 +349,13 @@ dsh plugin --profile web remove @ycet/dsh-session-plus
 - **Failure**: a syntax error or an unavailable library falls back to the code block with the hint "Diagram render failed, showing source"; hover the hint for the parser's original message.
 - **Scope**: relies on the official `conversation.chat.markdown.fence` seat (available in DSH 0.2.2+). On runtimes without that seat the layer is simply never registered and replies keep the official code block, with no effect on other features.
 
+### Opaque Sidebar (macOS Desktop Only)
+
+- **Where**: the last row of Settings → General (above the official Update channel row), present only in the macOS desktop app.
+- **Default**: on — after upgrading to 0.10.0 the sidebar is already opaque and no longer reveals the wallpaper or windows behind it.
+- **Turning it off**: the sidebar returns to the official translucent look immediately, and it keeps following light / dark without touching the switch again.
+- **Scope**: only the sidebar fill and wash gradients change; the glass styling of controls such as the "New session" button, the collapsed sidebar and the right panel stay official.
+
 ### Settings Switches
 
 - **Position**: Settings → General, below the official "Upload Session Log" row and above the official "Update channel" row.
@@ -335,7 +375,8 @@ dsh plugin --profile web remove @ycet/dsh-session-plus
 | Account-menu language | Relies on the official Settings item inside the account menu and the `locale` service (`getSnapshot()` / `setLocale()`); new language rows are not injected when either is missing |
 | Effort slider | Relies on the official `Reasoning effort` row (`button[role="menuitem"]` plus its label/value spans) and the `modelDirectories` service; degrades silently when they change |
 | New-session button | Relies on the official `conversation.hero.options` seat, the official "expand right panel" button (`[data-sidebar-right-expand]`, inside `[data-conversation-header-corner]`) as its anchor, and the host routes `GET /open-in-app/apps` / `POST /open-in-app/open`; renders nothing if any is missing. The button is a fixed-position node on `document.body` and does not depend on the corner container's layout |
-| Settings switches | Relies on the official `settings.general.item` seat and the official `@deepseek-ai/dsh-client-ui-primitives` `Switch` (falls back to a self-drawn switch when the primitive is absent); without the seat the seven rows do not appear and everything else still works |
+| Settings switches | Relies on the official `settings.general.item` seat and the official `@deepseek-ai/dsh-client-ui-primitives` `Switch` (falls back to a self-drawn switch when the primitive is absent); without the seat the nine rows do not appear and everything else still works |
+| Opaque sidebar | Relies on the official `theme.overrideTokens()`, the `--dsw-specific-sidebar-{fill,tint,wash-*}` tokens and the `data-platform="darwin"` attribute written by the desktop preload script. If a DSH upgrade renames those internal tokens the override simply stops applying and the sidebar turns translucent again (nothing crashes) while the switch stays visible; when the theme service lacks `overrideTokens()` the row is hidden altogether |
 
 ---
 
@@ -345,7 +386,7 @@ dsh plugin --profile web remove @ycet/dsh-session-plus
 npm test
 ```
 
-**101 unit tests + 45 browser regressions**. Browser tests require the official DSH runtime and Playwright supplied by the verification environment; plain `npm test` skips those 45 cases. Ten of them live in `test/desktop-browser.test.mjs`, a v0.6 / v0.7-era fixture that needs `SESSION_PLUS_TEST_DESKTOP_BROWSER=1` (the official `ModelSelect` no longer exports the way that fixture expects); the other 35 all pass on real Chrome. Enable the isolated fixtures with the following command (no model calls):
+**166 unit tests + 49 browser regressions**. Browser tests require the official DSH runtime and Playwright supplied by the verification environment; plain `npm test` skips those 49 cases. Ten of them live in `test/desktop-browser.test.mjs`, a v0.6 / v0.7-era fixture that needs `SESSION_PLUS_TEST_DESKTOP_BROWSER=1` (the official `ModelSelect` no longer exports the way that fixture expects); the other 39 all pass on real Chrome. Enable the isolated fixtures with the following command (no model calls):
 
 ```bash
 SESSION_PLUS_TEST_RUNTIME="<path-to-extracted-desktop-dsh>" \
@@ -380,8 +421,11 @@ Coverage:
 - **Open in app (real DOM)**: appears on the new-session page fixed-positioned as the leftmost control of the whole group (the `dsh-better-sidebar` / `dsh-awesome-hud` stand-ins sit to its right with no overlap, 8px gap, vertically centred), re-aligns when those neighbours disappear, unmounts together with its host node once a message is sent, hides on panel expand and returns on collapse, correct POST body from the primary button, app-menu switching that persists the preference, and a failure notice that auto-dismisses
 - **Mermaid diagrams (offline)**: gating truth table (switch off / streaming / empty fence / non-string), theme-token to `themeVariables` mapping with blank fallbacks, theme fingerprint, SVG sanitising (script / event attributes / `javascript:` removed, `xmlns` added, bare void tags self-closed, HTML entities numeric, bare `&` escaped), download file name, cache key and capacity trimming, error-message compaction and truncation
 - **Mermaid diagrams (real DOM)**: the code block shows and no chunk loads while streaming, the settled message swaps in an SVG, the chunk is reused afterwards, diagram / source toggling, copy writes to the clipboard and shows a short confirmation, syntax and chunk failures fall back with a hint, a theme change clears the cache and redraws, and turning the switch off returns to the code block without loading the chunk again
-- **Feature switches (real DOM)**: the seven rows land below the official upload row and above the official Update channel row in a stable order and reuse the official `Switch` with computed styles identical to an official reference; disabling the provider header / effort slider / theme strip / new-session button / gear / language row / mermaid diagrams removes it immediately and re-enabling restores it (including item-by-item restoration of the official row's height, wrapping and padding when the slider is switched off)
-- **Browser-half registration surface**: one `conversation.input.overlay` registration, one `conversation.input.right`, one `conversation.hero.options`, one `conversation.chat.markdown.fence` (key `mermaid`) and seven `settings.general.item` rows, eighty-five locale keys, dictionary and style effects intact, session-header / `shell.overlay` registrations verifiably gone, graceful degradation when the model or theme service is missing, and a guard that the v0.8.0-removed selection-insertion feature (registration, copy keys, style class) can never come back
+- **Opaque sidebar (offline)**: token payload shape (tint references the official fill colour, all four wash layers cleared), platform and capability matrices, host-platform reads with a fake DOM and without one
+- **Opaque sidebar (real DOM)**: on macOS the override is applied once at start-up and lands as inline body variables, a theme switch keeps the same reference, turning the switch off disposes it and clears the variables, turning it back on layers it again, Windows desktop and web never override and hide the whole row, and a theme service without `overrideTokens()` hides it without injecting anything
+- **Optimize prompt (offline harness)**: system-prompt stability and the language / information / body-only rules, the output-token budget and its clamping, normalising (fence and leading-label stripping, idempotence), result classification (empty / identical / replaceable), model-route resolution, failure-code to copy-key mapping, and detect-length maths over plain text, multiple blocks, chips, quotes and `<br>`; the host route is covered by 200 / 400 / 403 / 405 / 502 / 503 / 504 cases plus an assertion that it appends nothing to the session, and `test/prompt-optimize-client.test.mjs` differentially re-checks the mirror against `lib/prompt-optimize.js`
+- **Feature switches (real DOM)**: the nine rows land below the official upload row and above the official Update channel row in a stable order and reuse the official `Switch` with computed styles identical to an official reference; disabling the provider header / effort slider / theme strip / new-session button / gear / language row / mermaid diagrams / opaque sidebar / prompt-optimize button removes it immediately and re-enabling restores it (including item-by-item restoration of the official row's height, wrapping and padding when the slider is switched off)
+- **Browser-half registration surface**: one `conversation.input.overlay` registration, two `conversation.input.right` entries (effort slider order 40, optimize button order 60), one `conversation.hero.options`, one `conversation.chat.markdown.fence` (key `mermaid`) and nine `settings.general.item` rows, one hundred locale keys, dictionary and style effects intact, session-header / `shell.overlay` registrations verifiably gone, graceful degradation when the model or theme service is missing, and a guard that the v0.8.0-removed selection-insertion feature (registration, copy keys, style class) can never come back
 
 ---
 
@@ -390,13 +434,16 @@ Coverage:
 ```text
 dsh-session-plus/
 ├── lib/
-│   ├── client.js        # Browser half: provider header + theme switch + effort slider + new-session button + settings gear + language row + switch panel (single bundle)
-│   ├── index.js         # Host half: deliberately empty apply (lets dsh-client-modules discover the browser half)
+│   ├── client.js        # Browser half: provider header + theme switch + effort slider + new-session button + settings gear + language row + mermaid diagrams + opaque sidebar + prompt-optimize button + switch panel (single bundle)
+│   ├── index.js         # Host half: the POST route that streams the optimized prompt (keeps the browser half discoverable by dsh-client-modules)
 │   ├── label.js         # Provider-label pure function (unit-testable)
 │   ├── rubber.js        # Rubber Segment geometry and motion math (unit-testable)
 │   ├── account-menu.js  # Account-menu anchoring geometry (unit-testable)
 │   ├── account-extras.js # Pure-logic mirror for the account-row gear and language row (unit-testable)
 │   ├── mermaid.js       # Mermaid gating / theme mapping / SVG sanitising / cache trimming (unit-testable)
+│   ├── sidebar-opaque.js # Opaque-sidebar token payload, platform detection and applicability (unit-testable)
+│   ├── prompt-optimize.js # Prompt-rewrite system prompt, token budget, normalising, classification and detect-length maths (unit-testable; mirrored inside client.js)
+│   ├── trust.js       # Host route gate: loopback, bound host, connection admission and same-origin checks (unit-testable)
 │   └── client.mermaid-11.17.2.js # mermaid 11.17.2 lazy chunk (build artefact, do not edit)
 ├── scripts/
 │   └── build-mermaid-chunk.mjs # Rebuilds the chunk from the npm package (sha256 check + MIT header)

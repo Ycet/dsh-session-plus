@@ -68,12 +68,15 @@ test("浏览器半区：bundle id 与包名一致，客户端 inject 保持不�
 	assert.equal(typeof mod.apply, "function");
 });
 
-test("浏览器半区：十一处功能注册齐全（4 个功能席位 + 7 个设置行 + 1 个新会话按钮）", () => {
+test("浏览器半区：十四处功能注册齐全（5 个功能席位 + 9 个设置行 + 1 个新会话按钮）", () => {
 	const { seen } = loadClient();
 	assert.deepEqual(seen.slotInjects, [
 		"conversation.input.overlay",
 		"conversation.chat.markdown.fence",
 		"conversation.input.right",
+		"conversation.input.right",
+		"settings.general.item",
+		"settings.general.item",
 		"settings.general.item",
 		"settings.general.item",
 		"settings.general.item",
@@ -87,6 +90,7 @@ test("浏览器半区：十一处功能注册齐全（4 个功能席位 + 7 个�
 		["conversation.input.overlay", "provider-header", 90],
 		["conversation.chat.markdown.fence", "@ycet/dsh-session-plus/fence/mermaid", undefined],
 		["conversation.input.right", "codex-effort-slider", 40],
+		["conversation.input.right", "prompt-optimize", 60],
 		["settings.general.item", "session-plus/provider-header", 90.5],
 		["settings.general.item", "session-plus/theme-switch", 91],
 		["settings.general.item", "session-plus/effort-slider", 91.5],
@@ -94,6 +98,8 @@ test("浏览器半区：十一处功能注册齐全（4 个功能席位 + 7 个�
 		["settings.general.item", "session-plus/settings-gear", 92.5],
 		["settings.general.item", "session-plus/account-language", 93],
 		["settings.general.item", "session-plus/mermaid-diagram", 93.5],
+		["settings.general.item", "session-plus/sidebar-opaque", 94],
+		["settings.general.item", "session-plus/prompt-optimize", 94.5],
 		["conversation.hero.options", "session-plus/open-in-app", 50],
 	]);
 });
@@ -101,7 +107,7 @@ test("浏览器半区：十一处功能注册齐全（4 个功能席位 + 7 个�
 test("浏览器半区：设置行 order 全部落在官方上传行（90）与版本行（100）之间", () => {
 	const { seen } = loadClient();
 	const rows = seen.registrations.filter(([slot]) => slot === "settings.general.item");
-	assert.equal(rows.length, 7, "必须有 7 个功能开关行");
+	assert.equal(rows.length, 9, "必须有 9 个功能开关行");
 	for (const [, , order] of rows) {
 		assert.ok(order > 90 && order < 100, `设置行 order ${order} 必须紧跟官方上传 Session Log 行之后`);
 	}
@@ -113,9 +119,11 @@ test("浏览器半区：locale 词典、样式 effect 与主题切换 effect 均
 		"dsh-session-plus: dictionaries",
 		"dsh-session-plus: styles",
 		"dsh-session-plus: theme switcher",
+		"dsh-session-plus: sidebar opaque",
 		"dsh-session-plus: account extras",
 		"dsh-session-plus: mermaid fence",
 		"dsh-session-plus: effort slider",
+		"dsh-session-plus: prompt optimize button",
 	]);
 	const expected = [
 		"app.androidstudio",
@@ -168,8 +176,12 @@ test("浏览器半区：locale 词典、样式 effect 与主题切换 effect 均
 		"featMermaidTitle",
 		"featOpenInSessionDesc",
 		"featOpenInSessionTitle",
+		"featOptimizeDesc",
+		"featOptimizeTitle",
 		"featProviderDesc",
 		"featProviderTitle",
+		"featSidebarOpaqueDesc",
+		"featSidebarOpaqueTitle",
 		"featThemeDesc",
 		"featThemeTitle",
 		"gearAria",
@@ -195,6 +207,17 @@ test("浏览器半区：locale 词典、样式 effect 与主题切换 effect 均
 		"openInFailed",
 		"openInMore",
 		"openInTitle",
+		"optimizeDone",
+		"optimizeEmpty",
+		"optimizeFailed",
+		"optimizeForbidden",
+		"optimizeLabel",
+		"optimizeLocked",
+		"optimizeNoChange",
+		"optimizeNoModel",
+		"optimizeTimeout",
+		"optimizeTooLarge",
+		"optimizeUnavailable",
 		"providerEntry",
 		"providerLabel",
 		"themeDark",
@@ -234,6 +257,8 @@ const SERVICE_FREE_ROWS = [
 	["settings.general.item", "session-plus/settings-gear", 92.5],
 	["settings.general.item", "session-plus/account-language", 93],
 	["settings.general.item", "session-plus/mermaid-diagram", 93.5],
+	["settings.general.item", "session-plus/sidebar-opaque", 94],
+	["settings.general.item", "session-plus/prompt-optimize", 94.5],
 	["conversation.hero.options", "session-plus/open-in-app", 50],
 ];
 
@@ -252,10 +277,12 @@ test("主题服务不存在时整条主题切换不装配，其余功能不受�
 		"dsh-session-plus: styles",
 		"dsh-session-plus: account extras",
 		"dsh-session-plus: effort slider",
+		"dsh-session-plus: prompt optimize button",
 	]);
 	assert.deepEqual(seen.registrations, [
 		["conversation.input.overlay", "provider-header", 90],
 		["conversation.input.right", "codex-effort-slider", 40],
+		["conversation.input.right", "prompt-optimize", 60],
 		...SERVICE_FREE_ROWS,
 	]);
 	assert.equal(seen.slotInjects.includes("conversation.chat.markdown.fence"), false, "主题服务缺席时 mermaid 层不装配");
@@ -271,15 +298,16 @@ test("模型目录服务不存在时滑条与提供商头部都不装配，主�
 		"dsh-session-plus: dictionaries",
 		"dsh-session-plus: styles",
 		"dsh-session-plus: theme switcher",
+		"dsh-session-plus: sidebar opaque",
 		"dsh-session-plus: account extras",
 		"dsh-session-plus: mermaid fence",
 	]);
 });
 
-test("功能开关不依赖任何可选服务：两个服务都缺席时 7 个设置行仍注册", () => {
+test("功能开关不依赖任何可选服务：两个服务都缺席时 9 个设置行仍注册", () => {
 	const { seen } = loadClient({ modelService: false, themeService: false });
 	const rows = seen.registrations.filter(([slot]) => slot === "settings.general.item");
-	assert.equal(rows.length, 7, "设置行必须与服务可用性解耦，否则用户无法再打开功能");
+	assert.equal(rows.length, 9, "设置行必须与服务可用性解耦，否则用户无法再打开功能");
 	assert.equal(seen.registrations.some(([slot]) => slot === "conversation.hero.options"), true);
 });
 

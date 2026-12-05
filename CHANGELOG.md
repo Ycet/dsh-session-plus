@@ -4,6 +4,76 @@
 
 ---
 
+## v0.10.0
+
+### 中文
+
+**新增：关闭半透明侧边栏（仅 macOS 桌面端）**
+
+- 背景：macOS 桌面应用用 Electron 原生毛玻璃（`vibrancy: "sidebar"`）让侧栏透出桌面，官方再用 `--dsw-specific-sidebar-tint`（半透明着色）叠加四层 `--dsw-specific-sidebar-wash-*` 渐变做出通透质感；不少用户希望侧栏是实心的。
+- 「设置 → 通用」新增**「关闭半透明侧边栏」**开关，默认**开启**：开启后侧栏换成官方实心底色 `--dsw-specific-sidebar-fill`，不再透出桌面内容。
+- 实现只走官方 `ctx.theme.overrideTokens()`：叠一层 token 覆盖（tint → `var(--dsw-specific-sidebar-fill)`，四层 wash → `transparent`），**不注入全局 CSS、不改 DOM、不替换官方样式表**；覆盖值是引用而非具体色值，切浅 / 深色由官方填充色解析，无需重新应用、没有重绘开销。
+- 关闭开关立即释放该层覆盖，侧栏完整还原官方半透明外观（含渐变 wash）。
+- **仅在 macOS 桌面应用出现**：依据官方预加载脚本写入的 `document.documentElement.dataset.platform === "darwin"`；Windows / Linux 桌面与浏览器版 dsh web 上整行隐藏。运行时主题服务没有 `overrideTokens()` 的旧版 DSH 同样隐藏该行，且**不注入任何兜底 CSS**（避免在 Web 端误伤）。
+- 只覆盖常规侧栏的列背景：`新会话` 等控件自身的玻璃质感、侧栏收起态与右侧面板保持官方样式。
+- 开关行由 7 行增为 8 行（order 90.5–94，仍在官方「更新渠道」行之上）。
+
+**新增：输入框提示词优化按钮**
+
+- 输入框内、模型胶囊左侧新增「优化提示词」按钮（官方 `conversation.input.right` 席位，order 60），会话页与新建会话页表现一致。
+- 草稿为空、请求进行中或当前会话没有可选模型时按钮置灰；悬停提示说明置灰原因。
+- 点击后用**当前模型与思考等级**把整段草稿就地改写：保持原语言、原意图、原详细度，只让表达更清晰、结构更顺，不新增原文没有的信息。
+- 替换走 `inputActions.insertText()`，一次 Ctrl / ⌘ + Z 精确回到优化前；不使用 `setDraft`，因为那条路径会把本次改动并入上一条历史，撤销时会连带吞掉用户此前的输入。
+- 空结果或与原文一致都视为「未产生变化」：保留原文并轻提示，绝不会用空串覆盖草稿。
+- 成功 / 无变化 / 失败 / 超时都在输入框下方给一行行内提示，4 秒自动消失，不改动输入内容。
+- 请求由宿主半区 `POST /session-plus/api/prompt-optimize` 处理，内部只调 `llm.stream()`，**不向会话追加任何事件**，优化动作不会在对话里留下消息、事件或日志。
+- 客户端 30 秒、宿主 25 秒超时；请求体上限 400 000 字符（仅资源保护，非产品上限），输出 token 预算随原文长度折算。
+- 路由带信任围栏：只接受本机 / 受信主机请求，拒绝跨站与非回环 Origin；模型服务或 `llm` 服务缺失、路由不可用时降级为提示。
+- 开关行由 8 行增为 9 行（order 90.5–94.5，仍在官方「更新渠道」行之上）。
+
+**工程与测试**
+
+- 新增 `lib/sidebar-opaque.js` 纯逻辑镜像（`SIDEBAR_OPAQUE_SOURCE`、`SIDEBAR_OPAQUE_TOKENS`、`readHostPlatform()`、`sidebarOpaqueSupported()`）与 `test/sidebar-opaque.test.mjs` 6 例。
+- 新增 `lib/prompt-optimize.js`（系统提示词、token 预算、归一化、结果分类、模型路由、detect 长度）与 `lib/trust.js`（回环 / 绑定主机 / 连接放行 / 同源四层校验），宿主半区 `lib/index.js` 由空 apply 变为一条 `POST` 路由。
+- 新增 `test/prompt-optimize.test.mjs` 17 例、`test/prompt-optimize-host.test.mjs` 24 例（含「优化请求不向会话追加任何事件」断言）、`test/prompt-optimize-client.test.mjs` 17 例（把 `lib/client.js` 内联镜像与 `lib/prompt-optimize.js` 逐条对拍，并静态核对替换通道必须是 `insertText`）；`test/index.test.mjs` 重写为 4 例。
+- `test/feature-flags.test.mjs`、`test/client.test.mjs` 同步到 9 个开关 / 9 行注册 / 100 个词典键；`test/helpers/browser-harness.mjs` 新增第五套夹具（可配平台与是否具备 `overrideTokens`），新增 `test/sidebar-opaque-browser.test.mjs` 4 例（macOS 生效并写入 body 内联变量、切主题沿用同一引用、关开关释放并清空、重开再叠一层、Windows/Web 不覆盖且隐藏、无 `overrideTokens` 隐藏）。
+- 单元测试 101 → 166、浏览器回归 45 → 49，全量 215 项通过。
+
+### English
+
+**New: disable the translucent sidebar (macOS desktop only)**
+
+- Background: on macOS the Electron window uses native vibrancy (`vibrancy: "sidebar"`) so the sidebar reveals the desktop, and DSH tints that column with a half-transparent `--dsw-specific-sidebar-tint` plus four `--dsw-specific-sidebar-wash-*` gradient layers.
+- A new **"Disable translucent sidebar"** switch in Settings → General, **on by default**: the column switches to the official solid `--dsw-specific-sidebar-fill` and no longer reveals the desktop.
+- Implemented purely through the official `ctx.theme.overrideTokens()`: one token layer (tint → `var(--dsw-specific-sidebar-fill)`, the four washes → `transparent`), **no global CSS injection, no DOM edits, no stylesheet replacement**. The override references the official fill colour, so light / dark switches need no re-apply and cost no repaint.
+- Turning the switch off disposes that layer and restores the official translucent look exactly, gradient included.
+- **macOS desktop only**: guarded by `document.documentElement.dataset.platform === "darwin"` written by the official preload script; the row is hidden on Windows / Linux desktops and in the browser build of dsh web, as well as on older DSH runtimes whose theme service lacks `overrideTokens()` (and no fallback CSS is injected there either).
+- Only the regular sidebar column is overridden; the glass styling of controls such as the "New session" button, the collapsed sidebar and the right panel stay official.
+- The switch group grows from seven to eight rows (orders 90.5–94, still above the official "Update channel" row).
+
+**New: optimize-prompt button in the composer**
+
+- A new **"Optimize prompt"** button sits left of the model chip inside the composer (the official `conversation.input.right` seat, order 60) and behaves the same on the session page and the new-session page.
+- It stays greyed out while the draft is empty, while a request is in flight, or when the session has no routable model, and the tooltip explains why.
+- One click rewrites the whole draft in place with the conversation's **current model and reasoning effort**: same language, same intent, same level of detail, only clearer wording and light structure — no new information.
+- The replacement goes through `inputActions.insertText()`, so one Ctrl / ⌘ + Z restores the exact pre-optimization draft; `setDraft` is deliberately not used because that path merges into the previous history entry and would swallow the user's earlier input on undo.
+- An empty or identical reply counts as "no change": the original text stays and a short notice explains it, so a bad response can never wipe the draft.
+- Success, no-change, failure and timeout all surface as a one-line notice just below the composer card that auto-dismisses after four seconds without touching the draft.
+- The request is served by the host half at `POST /session-plus/api/prompt-optimize`, which only calls `llm.stream()` and **appends nothing to the session**, so optimizing leaves no message, event or log line behind.
+- Client gives up after 30 seconds and the host after 25; the body cap is 400 000 characters (resource protection, not a product limit) and the output-token budget scales with the source length.
+- The route is gated: loopback / trusted hosts only, cross-site and non-loopback origins rejected; a missing model service, a missing `llm` service or an unroutable session degrades to a notice.
+- The switch group grows from eight to nine rows (orders 90.5–94.5, still above the official "Update channel" row).
+
+**Engineering and tests**
+
+- Adds the `lib/sidebar-opaque.js` pure-logic mirror (`SIDEBAR_OPAQUE_SOURCE`, `SIDEBAR_OPAQUE_TOKENS`, `readHostPlatform()`, `sidebarOpaqueSupported()`) with six unit tests.
+- Adds `lib/prompt-optimize.js` (system prompt, token budget, normalising, result classification, model routing, detect-length maths) and `lib/trust.js` (loopback / bound host / connection admission / same-origin checks); the host half's `lib/index.js` grows from an empty apply into a single `POST` route.
+- Adds `test/prompt-optimize.test.mjs` (17 cases), `test/prompt-optimize-host.test.mjs` (24 cases, including an assertion that an optimize request appends nothing to the session) and `test/prompt-optimize-client.test.mjs` (17 cases that differentially re-check the inlined mirror against `lib/prompt-optimize.js` and statically assert the replacement path must use `insertText`); `test/index.test.mjs` is rewritten with four cases.
+- `test/feature-flags.test.mjs` and `test/client.test.mjs` now cover nine switches, nine registered rows and one hundred locale keys; `test/helpers/browser-harness.mjs` gains a fifth fixture (configurable platform and `overrideTokens` availability) plus `test/sidebar-opaque-browser.test.mjs` with four cases (applied once on macOS as inline body variables, theme switch keeps the same reference, turning it off releases and clears, turning it back on layers again, Windows / web never override and hide the row, missing `overrideTokens` hides the row).
+- Unit tests 101 → 166, browser regressions 45 → 49, all 215 tests pass.
+
+---
+
 ## v0.9.1
 
 ### 中文

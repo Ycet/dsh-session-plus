@@ -817,3 +817,139 @@ export async function mermaidHarness() {
 	}, { client }));
 	return { page, errors, close: () => browser.close() };
 }
+
+// —— 夹具五：关闭半透明侧边栏（v0.10.0）——
+/**
+ * 只做两件事：按给定平台模拟桌面/Web 环境，并把 theme 服务的 overrideTokens
+ * 换成一个会真的往 body 上写内联变量的记录器（与官方 ThemePresenter 行为一致），
+ * 这样断言的是「插件让主题层写了什么、什么时候清掉」而不是内部实现细节。
+ * @param {{ platform?: 'darwin' | 'win32' | undefined, capable?: boolean }} [options]
+ */
+export async function sidebarOpaqueHarness(options = {}) {
+	const { browser, page, errors, client } = await launch();
+	const platform = options.platform;
+	const capable = options.capable !== false;
+	await withCloseOnFailure(browser, page.evaluate(({ client, platform, capable }) => {
+		const builtins = window.testBuiltins;
+		const React = builtins.react, h = React.createElement;
+		// 先定平台：只有桌面端 preload 会写 data-platform，Web 端保持没有该属性。
+		if (typeof platform === 'string' && platform !== '') document.documentElement.dataset.platform = platform;
+		const modules = new Map();
+		window.__ModuleLoader__ = { load: definition => modules.set(definition.id, definition.factory(name => builtins[name])) };
+		(0, eval)(client);
+		const mod = modules.get('@ycet/dsh-session-plus');
+		if (!mod) throw new Error('插件 bundle 未注册');
+
+		const labels = {
+			featSidebarOpaqueTitle: '关闭半透明侧边栏',
+			featSidebarOpaqueDesc: '启用后使用不透明背景，侧边栏不再透出桌面内容',
+		};
+		// 记录 theme.overrideTokens 的调用、写入 body 的变量、以及 dispose 次数。
+		const calls = [];
+		const applied = new Map();
+		let disposes = 0;
+		let scheme = 'light';
+		const themeListeners = new Set();
+		const themeHandlers = new Set();
+		const writeVars = tokens => {
+			for (const [name, pair] of Object.entries(tokens)) {
+				const value = scheme === 'dark' ? pair.dark : pair.light;
+				applied.set(name, value);
+				document.body.style.setProperty(name, value);
+			}
+		};
+		const clearVars = tokens => {
+			for (const name of Object.keys(tokens)) {
+				applied.delete(name);
+				document.body.style.removeProperty(name);
+			}
+		};
+		const themeBase = {
+			getTheme: () => ({ preference: scheme, fontSizes: {}, fontFamilies: { text: '' }, active: { id: scheme, colorScheme: scheme, tokens: {} }, themes: [], revision: 1 }),
+			setTheme(next) {
+				scheme = next === 'dark' ? 'dark' : 'light';
+				for (const listener of Array.from(themeListeners)) listener();
+				for (const handler of Array.from(themeHandlers)) handler({ active: { id: scheme, colorScheme: scheme, tokens: {} } });
+			},
+			subscribe(listener) { themeListeners.add(listener); return () => themeListeners.delete(listener); },
+			register: () => () => {},
+			overrideTokens: capable
+				? (source, tokens) => {
+					calls.push({ source, tokens });
+					writeVars(tokens);
+					let live = true;
+					return () => {
+						if (!live) return;
+						live = false;
+						disposes += 1;
+						clearVars(tokens);
+					};
+				}
+				: undefined,
+		};
+		const theme = Object.create(themeBase);
+
+		const disposers = [];
+		const registrations = [];
+		const ctx = {
+			effect(fn) { const cleanup = fn(); if (typeof cleanup === 'function') disposers.push(cleanup); },
+			inject(keys, fn) {
+				const list = Array.isArray(keys) ? keys : [keys];
+				const ready = list.every(key => {
+					if (key === 'theme') return true;
+					if (key === 'locale') return true;
+					if (key === 'slots') return true;
+					return false;
+				});
+				if (ready) fn(Object.assign({}, ctx, { theme }));
+			},
+			on(name, handler) {
+				if (name === 'theme/change') themeHandlers.add(handler);
+				return () => themeHandlers.delete(handler);
+			},
+			locale: { register: () => () => {}, bind: () => key => labels[key] ?? key },
+			slots: {
+				inject(_name, fn) { fn(); return () => {}; },
+				register(spec, Component) { registrations.push({ spec, Component }); return () => {}; },
+			},
+		};
+		mod.apply(ctx);
+
+		const root = builtins['react-dom/client'].createRoot(document.getElementById('test-root'));
+		const rowProps = () => ({
+			featureId: 'sidebar-opaque',
+			titleKey: 'featSidebarOpaqueTitle',
+			descKey: 'featSidebarOpaqueDesc',
+			opaqueHost: true,
+			t: key => labels[key] ?? key,
+		});
+		const renderRow = () => {
+			const Row = mod.__internals.FeatureToggleRow;
+			builtins['react-dom'].flushSync(() => root.render(h(Row, rowProps())));
+		};
+		window.fixture = {
+			calls: () => calls.map(call => ({ source: call.source, tokens: JSON.parse(JSON.stringify(call.tokens)) })),
+			disposes: () => disposes,
+			bodyVars: () => Object.fromEntries(Array.from(applied.entries())),
+			hasInlineVar: name => document.body.style.getPropertyValue(name),
+			canOpaque: () => mod.__internals.canOpaqueSidebar(),
+			platformNow: () => mod.__internals.readHostPlatform(),
+			registeredRows: () => registrations.filter(item => item.spec.name === 'settings.general.item').map(item => item.spec.id),
+			setFlag(id, value) { mod.__internals.featureFlags.set(id, value); },
+			flag: id => mod.__internals.featureFlags.get(id),
+			toggleTheme() { theme.setTheme(scheme === 'light' ? 'dark' : 'light'); },
+			renderRow,
+			rowPresent: () => Boolean(document.querySelector('[data-sp-feature-toggle="sidebar-opaque"]')),
+			rowTitle: () => {
+				const node = document.querySelector('[data-sp-feature-toggle="sidebar-opaque"] .sp-set-title');
+				return node === null ? '' : node.textContent;
+			},
+			unmount() {
+				builtins['react-dom'].flushSync(() => root.unmount());
+				for (const dispose of disposers.reverse()) dispose();
+			},
+		};
+		renderRow();
+	}, { client, platform, capable }));
+	return { page, errors, close: () => browser.close() };
+}
