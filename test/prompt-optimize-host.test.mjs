@@ -82,7 +82,8 @@ test("调用参数：带上当前模型、会话 id 与固定温度", async () =
 	assert.equal(args.sessionId, "s-1");
 	assert.equal(args.temperature, 0.3);
 	assert.equal(typeof args.system, "string");
-	assert.ok(args.system.includes("语义保真 > 完善补全 > 简洁"));
+	assert.ok(args.system.includes("精确 > 完整 > 简洁"));
+	assert.ok(args.system.includes("要求："));
 	assert.deepEqual(args.messages, [{ role: "user", content: [{ type: "text", text: "帮我改这个函数" }] }]);
 	// 消息必须只有一条 user，且不得把会话历史拼进去
 	assert.equal(args.messages.length, 1);

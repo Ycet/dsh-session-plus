@@ -69,11 +69,25 @@ test("差分：系统提示词逐字相同", () => {
 	assert.equal(internals.buildOptimizeSystemPrompt(), pure.buildOptimizeSystemPrompt());
 });
 
-test("差分：系统提示词包含语义保真 / 不编造 / 只输出正文三条硬约束", () => {
+test("差分：系统提示词包含 EARS 骨架 / 具体化 / 输出纯净三类硬约束", () => {
 	const system = internals.buildOptimizeSystemPrompt();
-	for (const fragment of ["不改意图、不改语言", "不编造草稿里没有的事实", "只输出改写后的提示词正文本身"]) {
+	for (const fragment of [
+		"要求：",
+		"当<触发>时，应<响应>",
+		"把模糊量换成数字或闭区间",
+		"不得出现任何未定表述",
+		"以我确认为准",
+		"只输出优化稿本身",
+	]) {
 		assert.ok(system.includes(fragment), `系统提示词必须包含「${fragment}」`);
 	}
+	assert.ok(!system.includes("不编造草稿里没有的事实"), "旧「不编造」学派措辞必须移除");
+	assert.ok(!system.includes("[待补充：……]"), "旧占位符措辞必须移除");
+});
+
+test("差分：禁用表述清单两边逐项一致", () => {
+	assert.deepEqual(internals.OPTIMIZE_FORBIDDEN_PHRASES, pure.OPTIMIZE_FORBIDDEN_PHRASES);
+	assert.equal(internals.OPTIMIZE_FORBIDDEN_PHRASES.length, 11);
 });
 
 // ── 差分：token 预算 ───────────────────────────────────────────────────────

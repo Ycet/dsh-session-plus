@@ -6,6 +6,7 @@ import {
 	OPTIMIZE_CLIENT_TIMEOUT_MS,
 	OPTIMIZE_HOST_TIMEOUT_MS,
 	OPTIMIZE_IDLE_TIMEOUT_MS,
+	OPTIMIZE_FORBIDDEN_PHRASES,
 	OPTIMIZE_MAX_TEXT_LENGTH,
 	OPTIMIZE_MIN_MAX_TOKENS,
 	OPTIMIZE_NOTICE_MS,
@@ -33,33 +34,53 @@ test("路由与上限常量保持稳定（浏览器半区内联同一套值）",
 
 // ── 系统提示词 ───────────────────────────────────────────────────────────────
 
-test("系统提示词覆盖八个小节，且保真优先于补全", () => {
+test("系统提示词采用 EARS 规格化骨架（九个部分齐全）", () => {
 	const prompt = buildOptimizeSystemPrompt();
 	assert.equal(typeof prompt, "string");
 	for (const section of [
-		"一、绝对底线",
-		"二、先理解，再动笔",
-		"三、允许的加工",
-		"四、允许的补全",
-		"五、信息缺失怎么办",
-		"六、语用类型",
-		"七、输出格式",
-		"八、稳定性与长度",
+		"一、输出骨架",
+		"二、EARS 句式",
+		"三、具体化规则",
+		"四、任务类型自适应",
+		"五、保留原稿",
+		"六、不越界",
+		"七、输出纯净",
 	]) {
 		assert.ok(prompt.includes(section), `缺少小节：${section}`);
 	}
-	// 三条不可退让的边界：语言/意图不变、不编造、只输出正文
-	assert.match(prompt, /不改意图、不改语言/);
-	assert.match(prompt, /不编造草稿里没有的事实/);
-	assert.match(prompt, /语义保真 > 完善补全 > 简洁/);
-	assert.match(prompt, /只输出改写后的提示词正文本身/);
-	// 长稿允许结构重排，但只能搬动原文句子，不得新增信息
-	assert.match(prompt, /长草稿（约 300 字以上/);
-	assert.match(prompt, /不得改写措辞、不得新增信息/);
-	// 结果统一用 Markdown 组织，且不得用围栏包住整篇
-	assert.match(prompt, /必须用 Markdown 语法组织正文/);
-	assert.match(prompt, /300 字以上时必须给出 2 个以上的「## 」小节标题/);
-	assert.ok(prompt.includes("不要用 ``` 代码围栏把整篇提示词包起来"), "必须禁止用代码围栏包住整篇提示词");
+	// 骨架：第一句祈使任务句 + 单独一行的「要求：」+「- 维度：值」条目
+	assert.ok(prompt.includes("要求："), "必须规定「要求：」引导条目");
+	assert.match(prompt, /第一句必须是祈使句/);
+	assert.match(prompt, /- <维度>：<具体要求>/);
+	assert.match(prompt, /条目 4–10 条/);
+	// 优先级从「保真 > 补全 > 简洁」改成「精确 > 完整 > 简洁」
+	assert.match(prompt, /精确 > 完整 > 简洁/);
+	// 模糊内容直接确定化，不留占位符
+	assert.match(prompt, /把模糊量换成数字或闭区间/);
+	assert.match(prompt, /不得出现任何未定表述/);
+	assert.match(prompt, /以我确认为准/);
+	assert.ok(!prompt.includes("[待补充：……]"), "新版提示词不得再教模型写占位符");
+	assert.ok(!prompt.includes("如无特别说明，默认"), "新版提示词不得再教模型写默认值措辞");
+	assert.ok(!prompt.includes("语义保真 > 完善补全"), "旧优先级必须彻底移除");
+	// 示例演示「请……，要求：」+ EARS 条目混排
+	assert.ok(prompt.includes("- 功能：当用户提交一笔收支时，应写入记录"), "示例里要有 EARS 事件驱动条目");
+	assert.ok(prompt.includes("- 结构：顶部本月收支概览 → 中部记一笔表单"), "示例里要有箭头结构");
+});
+
+test("系统提示词的禁用表述清单与 OPTIMIZE_FORBIDDEN_PHRASES 一致", () => {
+	const prompt = buildOptimizeSystemPrompt();
+	assert.equal(OPTIMIZE_FORBIDDEN_PHRASES.length, 11);
+	for (const phrase of OPTIMIZE_FORBIDDEN_PHRASES) {
+		assert.ok(prompt.includes(phrase), `提示词必须列出禁用表述「${phrase}」`);
+	}
+	assert.ok(
+		prompt.includes(OPTIMIZE_FORBIDDEN_PHRASES.join("、")),
+		"提示词里的禁用清单必须由同一份数组拼出"
+	);
+});
+
+test("系统提示词是稳定字符串（同一次调用两次结果一致）", () => {
+	assert.equal(buildOptimizeSystemPrompt(), buildOptimizeSystemPrompt());
 });
 
 test("系统提示词是稳定字符串（同一次调用两次结果一致）", () => {

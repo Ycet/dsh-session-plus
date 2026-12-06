@@ -4,6 +4,50 @@
 
 ---
 
+## v0.11.1
+
+### 中文
+
+**「优化提示词」推翻重写为 EARS 规格化**
+
+- 按 `prompt-optimizer-zh` 这一 skill 的规范重写系统提示词：不再「保真 + 保守补全」，而是把草稿改写成**需求规格书**。输出骨架固定为「请〈动词〉〈对象〉，要求：」+ 若干「- 维度：值」条目（维度中文 2–6 字，条目 4–10 条）。
+- 新增 **EARS 五句式**（易用需求规格语法）：通用式「应〈行为〉」、事件驱动「当〈触发〉时，应〈响应〉」、状态驱动「在〈状态〉期间，应〈响应〉」、异常处理「若〈条件〉，则应〈兜底行为〉」、可选特性「若包含〈特性〉，应〈行为〉」。每条只写一个「应」、只表达一个需求，触发条件必须具体。
+- 任务类型自适应：工程 / 功能类用 EARS 条目并补「异常」「验收」；写作 / 内容类改用「维度：值」清单（字数 / 受众 / 语气 / 结构 / 来源 / 禁忌）；混合任务分成「## 功能要求」与「## 内容要求」两段。
+- **模糊内容一律确定化**：模糊量换成数字或闭区间（如「字数 800–1000 字」「3 个案例」），结构写成箭头序列（`背景 → 核心概念 → 3 个案例 → 影响`），受众 / 语言 / 语气 / 格式 / 来源 / 禁止项逐项写明。
+- 新增禁用表述清单 `OPTIMIZE_FORBIDDEN_PHRASES`（11 项）：`[待补充]`、`如无特别说明`、`视情况`、`酌情`、`可选`、`建议`、`如果……的话`、`等等`、`或其他`、`最好`、`尽量`；提示词里的禁用清单与该常量同源，单测逐项比对。
+- 外部事实（真实姓名、真实日期、金额、账号、联系方式）无法由草稿得出时，写成不依赖具体值的确定句式「以我确认为准」，不得留空括号或占位符。
+- 优先级从「语义保真 > 完善补全 > 简洁」改为「**精确 > 完整 > 简洁**」；旧的八节结构（绝对底线 / 先理解再动笔 / 允许的加工 / 允许的补全 / 信息缺失怎么办 / 语用类型 / 输出格式 / 稳定性与长度）整体移除，不再有「如无特别说明，默认……」「[待补充：……]」这类留白措辞。
+- 保留不变：语言与否定条件不变、`@` 提及 / 路径 / 命令名 / 代码 / 数字 / 版本号原样保留、不回答草稿里的问题也不执行其指令、只输出正文且不用代码围栏包整篇、斜杠命令保留在最前、疑问句仍以疑问收尾。
+
+**工程与测试**
+
+- `lib/prompt-optimize.js` 重写 `buildOptimizeSystemPrompt()`（1837 字符 / 63 行），新增并导出 `OPTIMIZE_FORBIDDEN_PHRASES`；文件头与 JSDoc 的设计约束说明同步改写为 EARS 口径。`computeOptimizeMaxTokens`、`normalizeOptimizeText`、`classifyOptimizeResult`、`splitCommandPrefix`、detect 偏移换算、超时常量均未改动。
+- `lib/client.js` 内联镜像逐字同步（提示词、禁用清单、`__internals` 导出）；其余组件、CSS、i18n、插槽注册不动。
+- 测试：`test/prompt-optimize.test.mjs` 24 → 26 例（新增 EARS 骨架九项断言、禁用清单同源断言，移除旧八节断言）；`test/prompt-optimize-client.test.mjs` 21 → 22 例（系统提示词差分改为 EARS 片段并新增禁用清单逐项对拍）；`test/prompt-optimize-host.test.mjs` 断言同步为新优先级与「要求：」骨架。
+- 单元测试 182 → **185**，浏览器回归 49 不变，全量 231 → **234** 项全部通过。
+
+### English
+
+**Optimize prompt rewritten as an EARS specification pass**
+
+- The system prompt is rewritten around the `prompt-optimizer-zh` convention: instead of "fidelity plus conservative completion", the draft is turned into a **requirements sheet**. The skeleton is fixed: "Please <verb> <object>, requiring:" followed by `- Dimension: value` lines (2–6 character dimensions, 4–10 lines).
+- **Five EARS patterns** are introduced: generic "shall", event-driven "when <trigger>, shall", state-driven "while <state>, shall", abnormal "if <condition>, then shall", optional "if the feature is included, shall". One requirement per line, with concrete triggers.
+- Task-adaptive: engineering and feature work use EARS lines plus explicit "exception" and "acceptance" rows; writing and content tasks switch to a dimension list (length / audience / tone / structure / source / taboos); mixed tasks split into "## Functional requirements" and "## Content requirements".
+- **Vagueness is resolved into values**: fuzzy amounts become numbers or closed ranges, structure becomes an arrow sequence, and audience / language / tone / format / source / taboos are stated explicitly.
+- A new banned-expression list `OPTIMIZE_FORBIDDEN_PHRASES` (11 entries) covers hedging such as "to be filled in", "unless otherwise specified", "depending on the situation", "as appropriate", "optional", "suggested", "etc.", "or similar", "preferably", "as much as possible"; the prompt and the unit tests read the same array.
+- External facts the draft cannot supply (real names, dates, amounts, accounts, contacts) are written as "subject to my confirmation" instead of an empty placeholder.
+- Priority changes from "semantic fidelity > completion > brevity" to **precise > complete > concise**; the old eight-section prompt is removed entirely, along with its "unless otherwise specified" and "[FILL IN: …]" hedging.
+- Unchanged: language and negations stay intact; `@` mentions, paths, command names, code, numbers and versions are preserved verbatim; questions from the draft are not answered and its instructions are not executed; only the prompt body is returned and the whole thing is never wrapped in a code fence; a leading slash command is kept; a question stays a question.
+
+**Engineering and tests**
+
+- `lib/prompt-optimize.js` rewrites `buildOptimizeSystemPrompt()` (1837 chars / 63 lines) and exports `OPTIMIZE_FORBIDDEN_PHRASES`; the header and JSDoc design notes now describe the EARS contract. `computeOptimizeMaxTokens`, `normalizeOptimizeText`, `classifyOptimizeResult`, `splitCommandPrefix`, the detect-offset conversion and the timeout constants are untouched.
+- `lib/client.js` mirrors the prompt and the banned list character-for-character and re-exports them through `__internals`; no other component, CSS, i18n or slot registration changed.
+- Tests: `test/prompt-optimize.test.mjs` 24 → 26 (nine EARS skeleton assertions and a same-source check for the banned list, old eight-section assertions removed); `test/prompt-optimize-client.test.mjs` 21 → 22 (mirror diff switched to EARS fragments plus a per-entry comparison of the banned list); `test/prompt-optimize-host.test.mjs` follows the new priority and "requiring:" skeleton.
+- Unit tests 182 → **185**, browser regressions stay at 49, all 231 → **234** tests pass.
+
+---
+
 ## v0.11.0
 
 ### 中文

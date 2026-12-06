@@ -9,7 +9,7 @@
 
 ![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)
 ![DSH](https://img.shields.io/badge/DSH-0.2.2--rc.5-blue?style=for-the-badge)
-![Version](https://img.shields.io/badge/Version-v0.11.0-blue?style=for-the-badge)
+![Version](https://img.shields.io/badge/Version-v0.11.1-blue?style=for-the-badge)
 
 </div>
 
@@ -179,8 +179,8 @@
 | Disabled state | Stays greyed out while the draft is empty or when the session has no routable model; during a request it turns into Cancel |
 | Uses the current model | Sends the draft to the model this conversation is routed to — no fixed route, no extra model config. The reasoning effort is pinned to that model's lowest level (`off` when supported, otherwise the lowest available level, and omitted when the model advertises none) so a Max setting cannot spend the wait on thinking |
 | One-click rewrite | The whole draft is rewritten in place |
-| Completes rather than polishes | It keeps the language, intent and existing detail, and fills in the "big logic" whose absence would mislead the model (task type and deliverable, scope and boundaries, necessary defaults, acceptance points the draft already implies). Priority is **semantic fidelity > completion > brevity** |
-| Adds only what is needed | Values it can infer become defaults ("unless otherwise specified"); gaps it cannot infer are marked `[FILL IN: …]`, at most three per draft. It never invents new tasks, modules, features or numbers; an already-clear draft gets minimal edits; a question stays a question and a command never ends in a new list of options |
+| Specifies rather than polishes | Rewrites the draft into a requirements sheet shaped as "Please … , requiring:" followed by `- Dimension: value` lines. Behavioural requirements use the **five EARS patterns** (shall / when …, shall / while …, shall / if …, then shall / if the feature is included, shall); writing and content tasks use a plain dimension list instead. Priority is **precise > complete > concise** |
+| Turns vagueness into values | Lengths, counts, durations and repetitions become numbers or closed ranges; structure becomes an arrow sequence; audience, tone, source and format are stated explicitly. Eleven hedging phrases are banned (`to be filled in`, `unless otherwise specified`, `depending on the situation`, `as appropriate`, `optional`, `suggested`, `etc.`, `or similar`, `preferably`, `as much as possible`); external facts such as real names, dates, amounts or accounts are written as "subject to my confirmation" instead of a placeholder |
 | Output format | Results **must** be organised as **Markdown**: `##` sub-headings, `-` lists, `1.` numbered steps, `**bold**` for key constraints and tables when several conditions must be compared. Tiers: 300+ characters require at least two `##` sections; 100–300 characters need a list or numbered steps; 100 characters or less may stay one paragraph, but two or more parallel requirements still become a list. The whole prompt is never wrapped in a ``` fence |
 | Structural tidy-up for long drafts | For a long draft (roughly 300+ characters, or one carrying several groups of requirements) it groups related requirements under sub-headings, numbers parallel items and turns "the output must contain A, B, C" into a list; **it only moves sentences that already exist — no rewording, no new information**, and short or already-structured drafts are left as they are |
 | Slash-command safe | When the draft starts with a slash command such as `/plan`, the command chip is kept verbatim and only the text after it is optimized — split in code rather than trusting the model |
@@ -203,10 +203,10 @@
 
 ```bash
 # Web
-dsh plugin --profile web add @ycet/dsh-session-plus@0.11.0
+dsh plugin --profile web add @ycet/dsh-session-plus@0.11.1
 
 # Desktop: fully quit DeepSeek Harness, then use its bundled CLI
-"<path-to-desktop-cli>" plugin --profile desktop add @ycet/dsh-session-plus@0.11.0
+"<path-to-desktop-cli>" plugin --profile desktop add @ycet/dsh-session-plus@0.11.1
 ```
 
 ### 2. Install from local source
@@ -217,7 +217,7 @@ cd <absolute-path-to-plugin> && pnpm install
 # Web
 dsh plugin --profile web add "@ycet/dsh-session-plus@link:<absolute-path-to-plugin>"
 
-# Desktop (current version: **v0.11.0**)
+# Desktop (current version: **v0.11.1**)
 "<path-to-desktop-cli>" plugin --profile desktop add "@ycet/dsh-session-plus@link:<absolute-path-to-plugin>"
 ```
 
@@ -227,11 +227,11 @@ The default macOS CLI is `/Applications/DeepSeek Harness.app/Contents/Resources/
 
 ```bash
 # Option 1: GitHub dependency (pinned to a release tag; requires git)
-dsh plugin --profile web add "github:Ycet/dsh-session-plus#v0.11.0"
+dsh plugin --profile web add "github:Ycet/dsh-session-plus#v0.11.1"
 # Desktop: replace --profile web with --profile desktop (using the desktop-bundled CLI)
 
 # Option 2: Release asset tarball (no git required)
-dsh plugin --profile web add "https://github.com/Ycet/dsh-session-plus/releases/download/v0.11.0/dsh-session-plus-0.11.0.tgz"
+dsh plugin --profile web add "https://github.com/Ycet/dsh-session-plus/releases/download/v0.11.1/dsh-session-plus-0.11.1.tgz"
 ```
 
 To uninstall, quit the app first, then run:
@@ -261,6 +261,8 @@ After restart, open any session:
 
 <details>
 <summary>Expand</summary>
+
+**v0.11.1**: the **Optimize prompt** pass is rewritten again — no more "fidelity plus conservative completion". It now turns the draft into a **requirements sheet** in the EARS style of `prompt-optimizer-zh`. The skeleton is fixed: "Please <verb> <object>, requiring:" followed by `- Dimension: value` lines (dimensions are 2–6 characters, 4–10 lines in total). Behavioural requirements use the **five EARS patterns** (generic "shall", event-driven "when <trigger>, shall", state-driven "while <state>, shall", abnormal "if <condition>, then shall", optional "if the feature is included, shall"), one requirement per line with a concrete trigger. Writing and content tasks switch to a dimension list (length / audience / tone / structure / source / taboos); mixed tasks are split into "## Functional requirements" and "## Content requirements". **Vagueness is resolved into values**: fuzzy amounts become numbers or closed ranges, structure becomes an arrow sequence, and eleven hedging phrases are banned (`to be filled in`, `unless otherwise specified`, `depending on the situation`, `as appropriate`, `optional`, `suggested`, `etc.`, `or similar`, `preferably`, `as much as possible`). External facts the draft cannot supply (real names, dates, amounts, accounts) are written as "subject to my confirmation" rather than left blank. The old eight-section prompt and its "semantic fidelity > completion > brevity" priority are removed entirely. Unit tests 182 → 185, all 234 tests pass.
 
 **v0.11.0**: turns **Optimize prompt** from a pure polish into a **completion/refinement** pass. The system prompt was rewritten into eight sections (hard limits / understand first / allowed rework / allowed completion / what to do with gaps / pragmatic type / output format / stability and length) with an explicit priority of "semantic fidelity > completion > brevity": it may fill in the big logic an executable prompt needs (task type and deliverable, scope and boundaries, necessary defaults, acceptance points the draft already implies) as long as nothing is fabricated; inferable values become "unless otherwise specified" defaults, and truly unknowable gaps are marked `[FILL IN: …]` at most three times per draft. It must not add tasks, modules, features or numbers the draft never had, and must not turn a question into a command (or a command into a new list of follow-up questions). A draft that starts with a slash command (for example `/plan`) keeps that command verbatim and only the text after it is optimized — now split in code instead of trusting the model. The waiting experience changed too: a second click during a request now **cancels** it (silently, keeping the draft and showing no error). The reasoning effort no longer follows the conversation — it is pinned to **the model's lowest level** (`off` when supported, otherwise the lowest level listed, omitted when the model advertises none), because optimizing is a formatting meta-task and a Max setting only spends the wait on thinking (four of the five comparable plugins do the same). The timeout also changed from a 30 / 25-second wall clock to **a 120-second idle watchdog plus a 300-second hard cap**, with the client waiting 310 seconds — as long as the model keeps producing anything, even thinking, the request keeps going. Notices moved as well: instead of a one-line strip under the composer card they now appear as a **bottom-right toast** (same look as `dsh-awesome-hud`, red border and text, auto-dismiss after four seconds). Output is now consistently **Markdown**: sub-headings, lists, numbering, bold and tables are used where the content calls for them, and long drafts may be tidied structurally (only sentences that already exist are moved, nothing is added). The same release moves the nine feature switches off the official General page onto a plugin-owned **Accessibility** page (a `settings.section` with id `accessibility` and order 5, between General and Models), deliberately minimal — no page heading or description, just the nine rows grouped into four cards. Unit tests 166 → 182, all 231 tests pass.
 
