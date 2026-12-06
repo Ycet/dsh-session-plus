@@ -51,6 +51,7 @@ test("镜像：路由与预算常量与 lib/prompt-optimize.js 完全一致", ()
 	assert.equal(internals.OPTIMIZE_ROUTE, pure.OPTIMIZE_ROUTE);
 	assert.equal(internals.OPTIMIZE_MAX_TEXT_LENGTH, pure.OPTIMIZE_MAX_TEXT_LENGTH);
 	assert.equal(internals.OPTIMIZE_CLIENT_TIMEOUT_MS, pure.OPTIMIZE_CLIENT_TIMEOUT_MS);
+	assert.equal(internals.OPTIMIZE_NOTICE_MS, pure.OPTIMIZE_NOTICE_MS);
 	assert.equal(internals.OPTIMIZE_MIN_MAX_TOKENS, pure.OPTIMIZE_MIN_MAX_TOKENS);
 	assert.equal(internals.OPTIMIZE_MAX_MAX_TOKENS, pure.OPTIMIZE_MAX_MAX_TOKENS);
 });
@@ -68,9 +69,9 @@ test("差分：系统提示词逐字相同", () => {
 	assert.equal(internals.buildOptimizeSystemPrompt(), pure.buildOptimizeSystemPrompt());
 });
 
-test("差分：系统提示词包含语言不变 / 信息量不变 / 只输出正文三条硬约束", () => {
+test("差分：系统提示词包含语义保真 / 不编造 / 只输出正文三条硬约束", () => {
 	const system = internals.buildOptimizeSystemPrompt();
-	for (const fragment of ["语言不变", "意图与信息量不变", "只输出改写后的提示词正文本身"]) {
+	for (const fragment of ["不改意图、不改语言", "不编造草稿里没有的事实", "只输出改写后的提示词正文本身"]) {
 		assert.ok(system.includes(fragment), `系统提示词必须包含「${fragment}」`);
 	}
 });
@@ -164,6 +165,29 @@ test("差分：模型路由解析两边一致，且拒绝缺字段的快照", ()
 	assert.deepEqual(internals.resolveOptimizeModelRoute({ provider: "p", model: "m", reasoningEffort: "low" }), { provider: "p", model: "m", reasoningEffort: "low" });
 });
 
+// ── 差分：思考等级选择 ─────────────────────────────────────────────────────
+
+test("差分：思考等级选择两边一致（off 优先 → 最低档 → 不传）", () => {
+	const cases = [
+		[{ id: "off" }, { id: "low" }, { id: "max" }],
+		[{ id: "minimal" }, { id: "high" }],
+		[{ id: "low" }, { id: "high" }],
+		["off", "high"],
+		[{ name: "缺 id" }],
+		[],
+		undefined,
+		null,
+		"off",
+	];
+	for (const input of cases) {
+		assert.equal(internals.resolveOptimizeEffort(input), pure.resolveOptimizeEffort(input), `efforts ${JSON.stringify(input)} 必须一致`);
+	}
+	assert.equal(internals.resolveOptimizeEffort([{ id: "off" }, { id: "max" }]), "off");
+	assert.equal(internals.resolveOptimizeEffort([{ id: "minimal" }, { id: "max" }]), "minimal");
+	// 请求体不再携带会话思考等级：思考档位由宿主按模型能力决定。
+	assert.equal(internals.resolveOptimizeEffort(undefined), undefined);
+});
+
 // ── 差分：失败码映射 ───────────────────────────────────────────────────────
 
 test("差分：失败码到文案 key 的映射两边一致", () => {
@@ -176,7 +200,7 @@ test("差分：失败码到文案 key 的映射两边一致", () => {
 
 /** 造一个与官方 projection 同构的假 DOM 节点。 */
 function el(tagName, children = [], attributes = {}) {
-	return {
+	const node = {
 		nodeType: 1,
 		tagName,
 		childNodes: children,
@@ -184,10 +208,12 @@ function el(tagName, children = [], attributes = {}) {
 		getAttribute: (name) => (Object.hasOwn(attributes, name) ? attributes[name] : null),
 		querySelector: () => null,
 	};
+	node.textContent = children.map((child) => (typeof child.textContent === "string" ? child.textContent : "")).join("");
+	return node;
 }
 
 function text(value) {
-	return { nodeType: 3, nodeValue: value };
+	return { nodeType: 3, nodeValue: value, textContent: value };
 }
 
 test("差分：detect 长度（纯文本 / 多段 / chip / quote / BR）两边一致", () => {
@@ -220,6 +246,45 @@ test("差分：不可测量的根一律返回 null", () => {
 	}
 });
 
+test("差分：斜杠命令切分两边一致（命令保留、正文单独优化）", () => {
+	for (const input of [
+		"",
+		"帮我优化这段话",
+		"/plan 帮我优化这段话",
+		"  /compact  继续之前的工作",
+		"/plan",
+		"// 不是命令",
+		"看一下 /usr/local/bin 里的文件",
+		null,
+		undefined,
+		42,
+	]) {
+		assert.deepEqual(internals.splitCommandPrefix(input), pure.splitCommandPrefix(input), `输入 ${String(input)} 必须一致`);
+	}
+});
+
+test("差分：clipboard 偏移 → detect 偏移两边一致（含 chip）", () => {
+	const chip = el("span", [text("被引用的一长串内容")], { "data-composer-chip": "" });
+	const fixtures = [
+		{ nodeType: 1, childNodes: [el("p", [text("abcde")])] },
+		{ nodeType: 1, childNodes: [el("p", [text("看 "), chip, text(" 之后")])] },
+		{ nodeType: 1, childNodes: [el("p", [text("第一段")]), el("p", [text("第二段")])] },
+	];
+	for (const root of fixtures) {
+		for (let offset = 0; offset <= 12; offset += 1) {
+			assert.equal(
+				internals.detectOffsetFromComposer(root, offset),
+				pure.detectOffsetFromComposer(root, offset),
+				`偏移 ${offset} 必须一致`,
+			);
+		}
+	}
+	for (const bad of [-1, Number.NaN, Number.POSITIVE_INFINITY]) {
+		assert.equal(internals.detectOffsetFromComposer({ nodeType: 1, childNodes: [] }, bad), null);
+	}
+	assert.equal(internals.detectOffsetFromComposer(null, 0), null);
+});
+
 // ── 静态契约：替换通道与插槽 ───────────────────────────────────────────────
 
 test("静态：替换必须走 inputActions.insertText（保证一次 Ctrl/⌘+Z 精确回退）", () => {
@@ -228,6 +293,25 @@ test("静态：替换必须走 inputActions.insertText（保证一次 Ctrl/⌘+Z
 	assert.ok(source.includes("actions.insertText("), "替换通道必须调用 inputActions.insertText");
 	assert.equal(/applyOptimizedText[\s\S]*?\.setDraft\(/.test(source), false, "替换流程不得出现 setDraft");
 	assert.ok(source.includes("captureInsertion()"), "替换前必须取最新的 draftRev");
+	// 可取消：加载中再点一次触发 abort，且按取消收起（不弹错误提示）
+	assert.ok(source.includes("cancelRef.current = true"), "加载中二次点击必须置取消标记");
+	assert.ok(source.includes("aria-busy"), "加载态必须通过 aria-busy 暴露给辅助技术");
+	// 斜杠命令在代码层切分：只替换命令之后的正文，命令 chip 原样保留
+	assert.ok(source.includes("splitCommandPrefix("), "替换前必须切分斜杠命令");
+});
+
+test("静态：提示统一走右下角 toast（同 dsh-awesome-hud），行内提示条彻底移除", () => {
+	const source = readFileSync(CLIENT_PATH, "utf8");
+	// 用户反馈「报错提示在输入框下方，要改成 awesome-hud 同款 toast」。
+	assert.ok(source.includes("function showOptimizeToast("), "必须通过 showOptimizeToast 发提示");
+	assert.ok(source.includes("OPTIMIZE_TOAST_ATTR"), "toast 容器必须有定位标记");
+	assert.ok(source.includes(".sp-opt-toasts"), "必须有右下角堆叠容器样式");
+	assert.ok(source.includes(".sp-opt-toast"), "必须有单条 toast 样式");
+	assert.ok(source.includes('data-kind'), "toast 必须带语义标记用于着色");
+	assert.equal(source.includes("sp-opt-tip"), false, "行内提示条必须彻底移除");
+	assert.equal(source.includes("measureOptimizeTip"), false, "行内提示的定位函数必须彻底移除");
+	// 失败/超时按 error 语义、首次成功按 success 语义
+	assert.ok(source.includes('tone === "ok" ? "success" : "error"'), "必须按语义映射 toast 类型");
 });
 
 test("静态：按钮注册在 conversation.input.right 席位，order 60", () => {

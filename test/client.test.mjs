@@ -25,7 +25,13 @@ function loadClient({ modelService = true, themeService = true } = {}) {
 	new Function("window", "document", source)(windowStub, documentStub);
 	assert.notEqual(definition, null, "lib/client.js 必须通过 __ModuleLoader__.load 注册自身");
 
-	const reactStub = new Proxy({}, { get: () => () => null });
+	// createElement 返回最小元素对象，便于断言「设置页」这类自渲染组件的元素树；
+	// 其余 React API（hooks 等）在 apply 阶段用不到，统一返回 null 即可。
+	const reactStub = new Proxy({}, {
+		get: (_target, key) => (key === "createElement"
+			? (type, props, ...children) => ({ type, props: Object.assign({}, props, { children }) })
+			: () => null),
+	});
 	const mod = definition.factory((name) => (name === "react" ? reactStub : { createPortal: () => null }));
 
 	const seen = { effects: [], slotInjects: [], registrations: [], locales: [] };
@@ -68,22 +74,14 @@ test("浏览器半区：bundle id 与包名一致，客户端 inject 保持不�
 	assert.equal(typeof mod.apply, "function");
 });
 
-test("浏览器半区：十四处功能注册齐全（5 个功能席位 + 9 个设置行 + 1 个新会话按钮）", () => {
+test("浏览器半区：六处功能注册齐全（4 个会话席位 + 1 个设置页 + 1 个新会话按钮）", () => {
 	const { seen } = loadClient();
 	assert.deepEqual(seen.slotInjects, [
 		"conversation.input.overlay",
 		"conversation.chat.markdown.fence",
 		"conversation.input.right",
 		"conversation.input.right",
-		"settings.general.item",
-		"settings.general.item",
-		"settings.general.item",
-		"settings.general.item",
-		"settings.general.item",
-		"settings.general.item",
-		"settings.general.item",
-		"settings.general.item",
-		"settings.general.item",
+		"settings.section",
 		"conversation.hero.options",
 	]);
 	assert.deepEqual(seen.registrations, [
@@ -91,25 +89,52 @@ test("浏览器半区：十四处功能注册齐全（5 个功能席位 + 9 个�
 		["conversation.chat.markdown.fence", "@ycet/dsh-session-plus/fence/mermaid", undefined],
 		["conversation.input.right", "codex-effort-slider", 40],
 		["conversation.input.right", "prompt-optimize", 60],
-		["settings.general.item", "session-plus/provider-header", 90.5],
-		["settings.general.item", "session-plus/theme-switch", 91],
-		["settings.general.item", "session-plus/effort-slider", 91.5],
-		["settings.general.item", "session-plus/open-in-session", 92],
-		["settings.general.item", "session-plus/settings-gear", 92.5],
-		["settings.general.item", "session-plus/account-language", 93],
-		["settings.general.item", "session-plus/mermaid-diagram", 93.5],
-		["settings.general.item", "session-plus/sidebar-opaque", 94],
-		["settings.general.item", "session-plus/prompt-optimize", 94.5],
+		["settings.section", "accessibility", 5],
 		["conversation.hero.options", "session-plus/open-in-app", 50],
 	]);
 });
 
-test("浏览器半区：设置行 order 全部落在官方上传行（90）与版本行（100）之间", () => {
-	const { seen } = loadClient();
-	const rows = seen.registrations.filter(([slot]) => slot === "settings.general.item");
-	assert.equal(rows.length, 9, "必须有 9 个功能开关行");
-	for (const [, , order] of rows) {
-		assert.ok(order > 90 && order < 100, `设置行 order ${order} 必须紧跟官方上传 Session Log 行之后`);
+test("浏览器半区：「辅助功能」页跟在官方「通用」之后、排在「模型」之前", () => {
+	const { seen, mod } = loadClient();
+	const sections = seen.registrations.filter(([slot]) => slot === "settings.section");
+	assert.deepEqual(sections, [["settings.section", "accessibility", 5]], "必须注册一个辅助功能页");
+	// 官方设置导航顺序：账户 -10、通用 0、模型 10、插件 15、智能体预设 20。
+	assert.ok(5 > 0 && 5 < 10, "辅助功能页必须落在「通用」与「模型」之间");
+	// 九行开关改为页面内渲染，不再逐行注册到 settings.general.item
+	assert.equal(seen.registrations.some(([slot]) => slot === "settings.general.item"), false, "不得再往通用设置塞行");
+	assert.equal(mod.__internals.FEATURE_ROWS.length, 9);
+});
+
+test("辅助功能页：按模块分成四张卡片，卡内共九行开关且无页面标题与说明", () => {
+	const { mod } = loadClient();
+	const page = mod.__internals.AccessibilitySettingsSection({ t: (key) => `#${key}` });
+	assert.equal(page.props.className, "sp-acc-list");
+	assert.equal(page.props["data-sp-settings-page"], "accessibility");
+	// 第一层只能是卡片（不允许出现页面级标题 / 说明）
+	const cards = page.props.children;
+	assert.deepEqual(cards.map((card) => card.props["data-sp-settings-group"]), ["composer", "account", "window", "content"]);
+	assert.equal(cards.every((card) => card.type === "div" && card.props.className === "sp-acc-card"), true);
+	// 每张卡片 = 分组小标题 + 该组设置行
+	const titles = [];
+	const rows = [];
+	for (const card of cards) {
+		const [title, ...cardRows] = card.props.children;
+		assert.equal(title.props.className, "sp-acc-group");
+		titles.push(title.props.children[0]);
+		assert.ok(cardRows.length > 0, "空组不应渲染卡片");
+		for (const row of cardRows) {
+			assert.equal(row.type, mod.__internals.FeatureToggleRow);
+			assert.equal(typeof row.props.t, "function");
+			rows.push(row);
+		}
+	}
+	assert.deepEqual(titles, ["#accGroupComposer", "#accGroupAccount", "#accGroupWindow", "#accGroupContent"]);
+	assert.equal(rows.length, 9, "卡内合计必须渲染九行开关");
+	// 组内顺序与 FEATURE_ROWS 一致：按功能清单顺序过滤即得
+	const expected = mod.__internals.FEATURE_ROWS.map((row) => row.feature);
+	assert.deepEqual(rows.map((row) => row.props.featureId).sort(), [...expected].sort());
+	for (const row of mod.__internals.FEATURE_ROWS) {
+		assert.ok(["composer", "account", "window", "content"].includes(row.group), `${row.id} 必须归属某个分组`);
 	}
 });
 
@@ -126,6 +151,11 @@ test("浏览器半区：locale 词典、样式 effect 与主题切换 effect 均
 		"dsh-session-plus: prompt optimize button",
 	]);
 	const expected = [
+		"accGroupAccount",
+		"accGroupComposer",
+		"accGroupContent",
+		"accGroupWindow",
+		"accNav",
 		"app.androidstudio",
 		"app.cursor",
 		"app.explorer",
@@ -207,6 +237,7 @@ test("浏览器半区：locale 词典、样式 effect 与主题切换 effect 均
 		"openInFailed",
 		"openInMore",
 		"openInTitle",
+		"optimizeCancel",
 		"optimizeDone",
 		"optimizeEmpty",
 		"optimizeFailed",
@@ -250,19 +281,11 @@ test("v0.8.0 下线的「选中文本 → 添加至对话」不得复活", () =>
 
 /** 不依赖 modelDirectories / theme 服务的注册面（设置行 + 新会话按钮）。 */
 const SERVICE_FREE_ROWS = [
-	["settings.general.item", "session-plus/provider-header", 90.5],
-	["settings.general.item", "session-plus/theme-switch", 91],
-	["settings.general.item", "session-plus/effort-slider", 91.5],
-	["settings.general.item", "session-plus/open-in-session", 92],
-	["settings.general.item", "session-plus/settings-gear", 92.5],
-	["settings.general.item", "session-plus/account-language", 93],
-	["settings.general.item", "session-plus/mermaid-diagram", 93.5],
-	["settings.general.item", "session-plus/sidebar-opaque", 94],
-	["settings.general.item", "session-plus/prompt-optimize", 94.5],
+	["settings.section", "accessibility", 5],
 	["conversation.hero.options", "session-plus/open-in-app", 50],
 ];
 
-test("模型目录服务不存在时只降级提供商头部，设置行与新会话按钮仍注册", () => {
+test("模型目录服务不存在时只降级提供商头部，辅助功能页与新会话按钮仍注册", () => {
 	const { seen } = loadClient({ modelService: false });
 	assert.deepEqual(seen.registrations, [
 		["conversation.chat.markdown.fence", "@ycet/dsh-session-plus/fence/mermaid", undefined],
@@ -304,10 +327,10 @@ test("模型目录服务不存在时滑条与提供商头部都不装配，主�
 	]);
 });
 
-test("功能开关不依赖任何可选服务：两个服务都缺席时 9 个设置行仍注册", () => {
+test("功能开关不依赖任何可选服务：两个服务都缺席时辅助功能页仍注册", () => {
 	const { seen } = loadClient({ modelService: false, themeService: false });
-	const rows = seen.registrations.filter(([slot]) => slot === "settings.general.item");
-	assert.equal(rows.length, 9, "设置行必须与服务可用性解耦，否则用户无法再打开功能");
+	const pages = seen.registrations.filter(([slot]) => slot === "settings.section");
+	assert.equal(pages.length, 1, "设置页必须与服务可用性解耦，否则用户无法再打开功能");
 	assert.equal(seen.registrations.some(([slot]) => slot === "conversation.hero.options"), true);
 });
 

@@ -2,14 +2,14 @@
 
 # dsh-session-plus
 
-**Session enhancement plugin: live model provider in the model menu · three-state theme switch in the account menu (official theme icons) · Codex-style reasoning-effort slider · an “Open in app” button on the new-session page · a settings gear in the sidebar account row · a language picker in the account menu — each one toggleable in Settings → General**
+**Session enhancement plugin: live model provider in the model menu · three-state theme switch in the account menu (official theme icons) · Codex-style reasoning-effort slider · an “Open in app” button on the new-session page · a settings gear in the sidebar account row · a language picker in the account menu — each one toggleable in Settings → Accessibility**
 
 [![中文](https://img.shields.io/badge/简体中文-red?style=for-the-badge)](README.md)
 [![English](https://img.shields.io/badge/English-blue?style=for-the-badge)](README_en.md)
 
 ![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)
 ![DSH](https://img.shields.io/badge/DSH-0.2.2--rc.5-blue?style=for-the-badge)
-![Version](https://img.shields.io/badge/Version-v0.10.0-blue?style=for-the-badge)
+![Version](https://img.shields.io/badge/Version-v0.11.0-blue?style=for-the-badge)
 
 </div>
 
@@ -26,9 +26,9 @@
 - ⚙️ A **settings gear** at the right end of the sidebar account row (the official DSH settings icon), opening Settings → General in one click
 - 🌐 A **language item** above Settings in the account menu (official globe icon plus the current language's native name), expanding into all eight languages DSH ships
 - 🧜 **Mermaid fences in replies render inline as SVG** (mermaid 11.17.2 in its own lazy chunk; diagram / source / copy / download toolbar; a card-style enlarge view where Ctrl / ⌘ + wheel or a trackpad pinch zooms, with drag panning; colours stay literal, so a theme switch recolours in place without re-rendering)
-- 🪟 **Disable the translucent sidebar** on macOS desktops (a Settings → General switch, on by default; implemented as a single official `overrideTokens()` layer with no injected CSS, and turning it off restores the official look)
-- ✨ An **Optimize prompt button** left of the model chip in the composer: rewrites the draft in place with the conversation's current model and reasoning effort, and one Ctrl / ⌘ + Z puts the original back
-- ⚙️ **One switch per feature** under Settings → General (the official `Switch` component itself, so the look matches the official rows), applied instantly
+- 🪟 **Disable the translucent sidebar** on macOS desktops (a Settings → Accessibility switch, on by default; implemented as a single official `overrideTokens()` layer with no injected CSS, and turning it off restores the official look)
+- ✨ An **Optimize prompt button** left of the model chip in the composer: rewrites the draft in place with the conversation's current model (reasoning effort pinned to that model's lowest level), and one Ctrl / ⌘ + Z puts the original back
+- ⚙️ **One switch per feature** on a dedicated Settings → Accessibility page (the official `Switch` component itself, so the look matches the official rows), applied instantly
 
 > [!NOTE]
 > **As of v0.4.0, "Open Workspace" is no longer implemented by this plugin.** DSH ships its own richer **Open In…** split button in the session header; since **v0.7.0** this plugin simply mirrors that official button onto the **new-session page** (where the official utilities row is not rendered), with identical behaviour.
@@ -81,7 +81,7 @@
 | Seat in sync | The effort text on the composer model button and the row value are tinted per level; the `Off` level keeps the official grey |
 | Reliable writes | `directory.select({ provider, model, reasoningEffort })` with same-level dedupe, in-flight merge, 120 ms throttling, and a 10 s timeout rollback; failures show an inline message instead of pretending to succeed |
 | Motion profile | Fixed to the upstream `full` motion and **unaffected by the OS reduce-motion setting**; ticks fixed to `highlight reached levels` |
-| No context-menu panel | The slider itself never opens a right-click, long-press or context-menu popup, and a window-capture guard also stops leftover document-level listeners from the previous version. To turn the slider on or off, use Settings → General |
+| No context-menu panel | The slider itself never opens a right-click, long-press or context-menu popup, and a window-capture guard also stops leftover document-level listeners from the previous version. To turn the slider on or off, use Settings → Accessibility |
 | Safe fallback | When the official row, the model effort levels, or the session directory is missing, nothing happens and the official menu stays as-is |
 | Attribution | Ported from MIT-licensed `dsh-codex-effort-slider@1.1.3`; see [NOTICE.md](NOTICE.md) for provenance and the exact changes |
 
@@ -127,11 +127,11 @@
 | Official row untouched | The built-in Settings → General → Language row stays exactly as-is; both places write the same preference, so they stay in sync |
 | Safe fallback | The row is not rendered when the locale service is missing; if the menu structure changes so the Settings item cannot be located, nothing is injected |
 
-### 7️⃣ Per-Feature Switches in Settings → General
+### 7️⃣ Per-Feature Switches on the Accessibility Page
 
 | Trait | Behaviour |
 |---|---|
-| Position | Settings → General, directly **below** the official "Upload Session Log when using the official model API" row and **above** the official "Update channel" row (orders 90.5–94, step 0.5, leaving room for later switches) |
+| Position | A new **Accessibility** page in the Settings navigation (a plugin-owned `settings.section` with id `accessibility` and order 5, between the official General and Models pages); the nine switches are grouped into **four cards** (composer & model / account menu / window & session / content & rendering) whose rows keep the official spacing and dividers, and a card whose features are all hidden is skipped |
 | Nine independent switches | Provider header · account-menu theme switch · effort slider · new-session button · sidebar settings gear · account-menu language picker · mermaid diagrams · opaque sidebar (macOS desktop only) · prompt-optimize button — one switch each |
 | Instant | Turning one off removes its UI and injections immediately (timers, listeners, DOM, styles are all released); turning it back on restores it — no reload, no restart |
 | Official look | Renders the official `@deepseek-ai/dsh-client-ui-primitives` `Switch` directly — the same component and CSS as the official settings rows (including `corner-shape:round`), so every computed style matches. On older runtimes without that primitive it falls back to a self-drawn switch whose CSS mirrors the official one |
@@ -176,14 +176,20 @@
 |---|---|
 | Where | Sits left of the model chip inside the composer (the official `conversation.input.right` seat, order 60), on both the session page and the new-session page |
 | Icon | A three-point sparkle drawn by the plugin (filled, 16×16), aligned with the other composer controls |
-| Disabled state | Stays greyed out while the draft is empty, while a request is in flight, or when the session has no routable model |
-| Uses the current model | Sends the draft to the model and reasoning effort this conversation is routed to — no fixed route, no extra model config |
-| One-click rewrite | The whole draft is rewritten in place: same language, same intent, same level of detail, only clearer wording and light structure |
+| Disabled state | Stays greyed out while the draft is empty or when the session has no routable model; during a request it turns into Cancel |
+| Uses the current model | Sends the draft to the model this conversation is routed to — no fixed route, no extra model config. The reasoning effort is pinned to that model's lowest level (`off` when supported, otherwise the lowest available level, and omitted when the model advertises none) so a Max setting cannot spend the wait on thinking |
+| One-click rewrite | The whole draft is rewritten in place |
+| Completes rather than polishes | It keeps the language, intent and existing detail, and fills in the "big logic" whose absence would mislead the model (task type and deliverable, scope and boundaries, necessary defaults, acceptance points the draft already implies). Priority is **semantic fidelity > completion > brevity** |
+| Adds only what is needed | Values it can infer become defaults ("unless otherwise specified"); gaps it cannot infer are marked `[FILL IN: …]`, at most three per draft. It never invents new tasks, modules, features or numbers; an already-clear draft gets minimal edits; a question stays a question and a command never ends in a new list of options |
+| Output format | Results **must** be organised as **Markdown**: `##` sub-headings, `-` lists, `1.` numbered steps, `**bold**` for key constraints and tables when several conditions must be compared. Tiers: 300+ characters require at least two `##` sections; 100–300 characters need a list or numbered steps; 100 characters or less may stay one paragraph, but two or more parallel requirements still become a list. The whole prompt is never wrapped in a ``` fence |
+| Structural tidy-up for long drafts | For a long draft (roughly 300+ characters, or one carrying several groups of requirements) it groups related requirements under sub-headings, numbers parallel items and turns "the output must contain A, B, C" into a list; **it only moves sentences that already exist — no rewording, no new information**, and short or already-structured drafts are left as they are |
+| Slash-command safe | When the draft starts with a slash command such as `/plan`, the command chip is kept verbatim and only the text after it is optimized — split in code rather than trusting the model |
 | One undo | One Ctrl / ⌘ + Z restores the exact pre-optimization draft (the replacement goes through `inputActions.insertText`, so it lands in lexical history as a single step instead of merging into the previous entry) |
+| Cancelable | A second click while loading cancels silently: the in-flight request is dropped, the draft stays as it was and no error notice appears |
 | Empty-result protection | An empty or identical reply counts as "no change" — the original text stays and a short notice explains it, so a bad response can never wipe the draft |
-| Inline notice | Success, no-change, failure and timeout all surface as a one-line notice just below the composer card, auto-dismissing after 4 seconds without touching the draft |
+| Notifications | Failures, timeouts and no-change results no longer sit below the composer card: they surface as a **bottom-right toast** in the same style as `dsh-awesome-hud` (red border and text, auto-dismiss after 4 seconds, stackable) without touching the draft |
 | No session pollution | The request calls `llm.stream()` on the host half and appends nothing to the session, so no extra message, event or log line appears in the transcript |
-| Timeouts and limits | Client gives up after 30 seconds and the host after 25 (both end in the same timeout notice); the body cap is 400 000 characters, and the output budget scales with the source length |
+| Timeouts and limits | The host only gives up once 120 seconds pass with no output at all (not even thinking), with a 300-second hard cap; the client waits 310 seconds so the host's timeout lands first. The body cap is 400 000 characters, and the output budget scales with the source length |
 | Graceful degradation | Missing model service, unknown route, non-loopback or cross-site request, unavailable `llm` service or a broken rewrite each degrade to a notice instead of throwing |
 
 ---
@@ -197,10 +203,10 @@
 
 ```bash
 # Web
-dsh plugin --profile web add @ycet/dsh-session-plus@0.10.0
+dsh plugin --profile web add @ycet/dsh-session-plus@0.11.0
 
 # Desktop: fully quit DeepSeek Harness, then use its bundled CLI
-"<path-to-desktop-cli>" plugin --profile desktop add @ycet/dsh-session-plus@0.10.0
+"<path-to-desktop-cli>" plugin --profile desktop add @ycet/dsh-session-plus@0.11.0
 ```
 
 ### 2. Install from local source
@@ -211,7 +217,7 @@ cd <absolute-path-to-plugin> && pnpm install
 # Web
 dsh plugin --profile web add "@ycet/dsh-session-plus@link:<absolute-path-to-plugin>"
 
-# Desktop (current version: **v0.10.0**)
+# Desktop (current version: **v0.11.0**)
 "<path-to-desktop-cli>" plugin --profile desktop add "@ycet/dsh-session-plus@link:<absolute-path-to-plugin>"
 ```
 
@@ -221,11 +227,11 @@ The default macOS CLI is `/Applications/DeepSeek Harness.app/Contents/Resources/
 
 ```bash
 # Option 1: GitHub dependency (pinned to a release tag; requires git)
-dsh plugin --profile web add "github:Ycet/dsh-session-plus#v0.10.0"
+dsh plugin --profile web add "github:Ycet/dsh-session-plus#v0.11.0"
 # Desktop: replace --profile web with --profile desktop (using the desktop-bundled CLI)
 
 # Option 2: Release asset tarball (no git required)
-dsh plugin --profile web add "https://github.com/Ycet/dsh-session-plus/releases/download/v0.10.0/dsh-session-plus-0.10.0.tgz"
+dsh plugin --profile web add "https://github.com/Ycet/dsh-session-plus/releases/download/v0.11.0/dsh-session-plus-0.11.0.tgz"
 ```
 
 To uninstall, quit the app first, then run:
@@ -255,6 +261,8 @@ After restart, open any session:
 
 <details>
 <summary>Expand</summary>
+
+**v0.11.0**: turns **Optimize prompt** from a pure polish into a **completion/refinement** pass. The system prompt was rewritten into eight sections (hard limits / understand first / allowed rework / allowed completion / what to do with gaps / pragmatic type / output format / stability and length) with an explicit priority of "semantic fidelity > completion > brevity": it may fill in the big logic an executable prompt needs (task type and deliverable, scope and boundaries, necessary defaults, acceptance points the draft already implies) as long as nothing is fabricated; inferable values become "unless otherwise specified" defaults, and truly unknowable gaps are marked `[FILL IN: …]` at most three times per draft. It must not add tasks, modules, features or numbers the draft never had, and must not turn a question into a command (or a command into a new list of follow-up questions). A draft that starts with a slash command (for example `/plan`) keeps that command verbatim and only the text after it is optimized — now split in code instead of trusting the model. The waiting experience changed too: a second click during a request now **cancels** it (silently, keeping the draft and showing no error). The reasoning effort no longer follows the conversation — it is pinned to **the model's lowest level** (`off` when supported, otherwise the lowest level listed, omitted when the model advertises none), because optimizing is a formatting meta-task and a Max setting only spends the wait on thinking (four of the five comparable plugins do the same). The timeout also changed from a 30 / 25-second wall clock to **a 120-second idle watchdog plus a 300-second hard cap**, with the client waiting 310 seconds — as long as the model keeps producing anything, even thinking, the request keeps going. Notices moved as well: instead of a one-line strip under the composer card they now appear as a **bottom-right toast** (same look as `dsh-awesome-hud`, red border and text, auto-dismiss after four seconds). Output is now consistently **Markdown**: sub-headings, lists, numbering, bold and tables are used where the content calls for them, and long drafts may be tidied structurally (only sentences that already exist are moved, nothing is added). The same release moves the nine feature switches off the official General page onto a plugin-owned **Accessibility** page (a `settings.section` with id `accessibility` and order 5, between General and Models), deliberately minimal — no page heading or description, just the nine rows grouped into four cards. Unit tests 166 → 182, all 231 tests pass.
 
 **v0.10.0**: macOS desktop sidebars were translucent because the Electron window uses native vibrancy and DSH tints the column with a half-transparent token plus gradient washes, letting the desktop show through. A new **Disable translucent sidebar** switch (eighth row in Settings → General, above the official Update channel row, on by default) makes the column use the official solid `--dsw-specific-sidebar-fill` and clears the four wash layers. It is implemented purely as one layer through the official `ctx.theme.overrideTokens()` — no injected CSS, no DOM edits — and because the override references the official fill colour, light / dark switches need no re-apply and cost no repaint. Turning the switch off restores the official translucent look exactly. The row only appears in the macOS desktop app (guarded by `data-platform="darwin"` from the official preload script) and is hidden on Windows / Linux desktops and in the browser build of dsh web, as well as on older DSH runtimes whose theme service lacks `overrideTokens()` (no fallback CSS is injected). The same release adds an **Optimize prompt** button left of the model chip in the composer (the official `conversation.input.right` seat, order 60): it rewrites the whole draft in place with the conversation's current model and reasoning effort, keeping the original language, intent and level of detail while making the wording clearer; the replacement goes through `inputActions.insertText()`, so one Ctrl / ⌘ + Z restores the exact pre-optimization draft; an empty or identical reply counts as "no change" and keeps the original; success, failure and timeout all surface as a one-line notice below the composer card that auto-dismisses after four seconds; the request is served by the host half at `POST /session-plus/api/prompt-optimize`, which only calls `llm.stream()` and appends nothing to the session. The switch group therefore grows from seven to nine rows (orders 90.5–94.5, still above the official Update channel row); unit tests 101 → 166, browser regressions 45 → 49, all 215 tests pass.
 
@@ -386,7 +394,7 @@ dsh plugin --profile web remove @ycet/dsh-session-plus
 npm test
 ```
 
-**166 unit tests + 49 browser regressions**. Browser tests require the official DSH runtime and Playwright supplied by the verification environment; plain `npm test` skips those 49 cases. Ten of them live in `test/desktop-browser.test.mjs`, a v0.6 / v0.7-era fixture that needs `SESSION_PLUS_TEST_DESKTOP_BROWSER=1` (the official `ModelSelect` no longer exports the way that fixture expects); the other 39 all pass on real Chrome. Enable the isolated fixtures with the following command (no model calls):
+**182 unit tests + 49 browser regressions**. Browser tests require the official DSH runtime and Playwright supplied by the verification environment; plain `npm test` skips those 49 cases. Ten of them live in `test/desktop-browser.test.mjs`, a v0.6 / v0.7-era fixture that needs `SESSION_PLUS_TEST_DESKTOP_BROWSER=1` (the official `ModelSelect` no longer exports the way that fixture expects); the other 39 all pass on real Chrome. Enable the isolated fixtures with the following command (no model calls):
 
 ```bash
 SESSION_PLUS_TEST_RUNTIME="<path-to-extracted-desktop-dsh>" \
@@ -425,7 +433,7 @@ Coverage:
 - **Opaque sidebar (real DOM)**: on macOS the override is applied once at start-up and lands as inline body variables, a theme switch keeps the same reference, turning the switch off disposes it and clears the variables, turning it back on layers it again, Windows desktop and web never override and hide the whole row, and a theme service without `overrideTokens()` hides it without injecting anything
 - **Optimize prompt (offline harness)**: system-prompt stability and the language / information / body-only rules, the output-token budget and its clamping, normalising (fence and leading-label stripping, idempotence), result classification (empty / identical / replaceable), model-route resolution, failure-code to copy-key mapping, and detect-length maths over plain text, multiple blocks, chips, quotes and `<br>`; the host route is covered by 200 / 400 / 403 / 405 / 502 / 503 / 504 cases plus an assertion that it appends nothing to the session, and `test/prompt-optimize-client.test.mjs` differentially re-checks the mirror against `lib/prompt-optimize.js`
 - **Feature switches (real DOM)**: the nine rows land below the official upload row and above the official Update channel row in a stable order and reuse the official `Switch` with computed styles identical to an official reference; disabling the provider header / effort slider / theme strip / new-session button / gear / language row / mermaid diagrams / opaque sidebar / prompt-optimize button removes it immediately and re-enabling restores it (including item-by-item restoration of the official row's height, wrapping and padding when the slider is switched off)
-- **Browser-half registration surface**: one `conversation.input.overlay` registration, two `conversation.input.right` entries (effort slider order 40, optimize button order 60), one `conversation.hero.options`, one `conversation.chat.markdown.fence` (key `mermaid`) and nine `settings.general.item` rows, one hundred locale keys, dictionary and style effects intact, session-header / `shell.overlay` registrations verifiably gone, graceful degradation when the model or theme service is missing, and a guard that the v0.8.0-removed selection-insertion feature (registration, copy keys, style class) can never come back
+- **Browser-half registration surface**: one `conversation.input.overlay` registration, two `conversation.input.right` entries (effort slider order 40, optimize button order 60), one `conversation.hero.options`, one `conversation.chat.markdown.fence` (key `mermaid`) and nine `settings.general.item` rows, one hundred and one locale keys, dictionary and style effects intact, session-header / `shell.overlay` registrations verifiably gone, graceful degradation when the model or theme service is missing, and a guard that the v0.8.0-removed selection-insertion feature (registration, copy keys, style class) can never come back
 
 ---
 

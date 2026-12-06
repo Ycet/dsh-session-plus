@@ -3,16 +3,23 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
 	OPTIMIZE_MAX_MAX_TOKENS,
+	OPTIMIZE_CLIENT_TIMEOUT_MS,
+	OPTIMIZE_HOST_TIMEOUT_MS,
+	OPTIMIZE_IDLE_TIMEOUT_MS,
 	OPTIMIZE_MAX_TEXT_LENGTH,
 	OPTIMIZE_MIN_MAX_TOKENS,
+	OPTIMIZE_NOTICE_MS,
 	OPTIMIZE_ROUTE,
 	buildOptimizeSystemPrompt,
 	classifyOptimizeResult,
 	computeOptimizeMaxTokens,
 	detectLengthFromComposer,
+	detectOffsetFromComposer,
 	normalizeOptimizeText,
 	optimizeErrorKey,
+	resolveOptimizeEffort,
 	resolveOptimizeModelRoute,
+	splitCommandPrefix,
 } from "../lib/prompt-optimize.js";
 
 // ── 常量 ────────────────────────────────────────────────────────────────────
@@ -26,15 +33,33 @@ test("路由与上限常量保持稳定（浏览器半区内联同一套值）",
 
 // ── 系统提示词 ───────────────────────────────────────────────────────────────
 
-test("系统提示词覆盖七条硬性规则且非空", () => {
+test("系统提示词覆盖八个小节，且保真优先于补全", () => {
 	const prompt = buildOptimizeSystemPrompt();
 	assert.equal(typeof prompt, "string");
-	const lines = prompt.split("\n").filter((line) => /^\d\./.test(line));
-	assert.equal(lines.length, 7, "必须正好 7 条编号规则");
-	// 只改表达的边界：语言不变 + 不增信息 + 只输出正文
-	assert.match(prompt, /语言不变/);
-	assert.match(prompt, /不新增草稿里没有的事实/);
+	for (const section of [
+		"一、绝对底线",
+		"二、先理解，再动笔",
+		"三、允许的加工",
+		"四、允许的补全",
+		"五、信息缺失怎么办",
+		"六、语用类型",
+		"七、输出格式",
+		"八、稳定性与长度",
+	]) {
+		assert.ok(prompt.includes(section), `缺少小节：${section}`);
+	}
+	// 三条不可退让的边界：语言/意图不变、不编造、只输出正文
+	assert.match(prompt, /不改意图、不改语言/);
+	assert.match(prompt, /不编造草稿里没有的事实/);
+	assert.match(prompt, /语义保真 > 完善补全 > 简洁/);
 	assert.match(prompt, /只输出改写后的提示词正文本身/);
+	// 长稿允许结构重排，但只能搬动原文句子，不得新增信息
+	assert.match(prompt, /长草稿（约 300 字以上/);
+	assert.match(prompt, /不得改写措辞、不得新增信息/);
+	// 结果统一用 Markdown 组织，且不得用围栏包住整篇
+	assert.match(prompt, /必须用 Markdown 语法组织正文/);
+	assert.match(prompt, /300 字以上时必须给出 2 个以上的「## 」小节标题/);
+	assert.ok(prompt.includes("不要用 ``` 代码围栏把整篇提示词包起来"), "必须禁止用代码围栏包住整篇提示词");
 });
 
 test("系统提示词是稳定字符串（同一次调用两次结果一致）", () => {
@@ -140,11 +165,13 @@ test("失败码映射到 i18n key，未知码回退通用失败", () => {
 
 /** 造一个最小 DOM 节点：kind = 'text' | element */
 function text(value) {
-	return { nodeType: 3, nodeValue: value };
+	return { nodeType: 3, nodeValue: value, textContent: value };
 }
 
 function element(tagName, children = [], attributes = {}) {
 	const node = { nodeType: 1, tagName, childNodes: children };
+	// chip / quote 在 clipboard 投影里按 textContent 长度计，假 DOM 也要给出同样形状。
+	node.textContent = children.map((child) => (typeof child.textContent === "string" ? child.textContent : "")).join("");
 	node.hasAttribute = (name) => Object.hasOwn(attributes, name);
 	node.getAttribute = (name) => (Object.hasOwn(attributes, name) ? "" : null);
 	return node;
@@ -181,4 +208,79 @@ test("detect 长度：BR 计 1，嵌套元素递归，空根为 0", () => {
 test("detect 长度：root 缺失时返回 null 供调用方回退", () => {
 	assert.equal(detectLengthFromComposer(null), null);
 	assert.equal(detectLengthFromComposer(undefined), null);
+});
+
+// ── 超时与 toast 时长 ───────────────────────────────────────────────────────
+
+test("超时常量：空闲 120s + 总上限 300s，客户端留出 10s 余量等宿主先回", () => {
+	// 早期是「墙钟 55s」，Max 思考等级下模型还在思考就被砍，界面显示「优化超时」。
+	// 现在只要还有流事件就一直等（空闲超时），另有总上限兜底。
+	// 用户反馈「等待时间再加长」后：空闲 60s → 120s、总上限 180s → 300s、客户端 190s → 310s。
+	assert.equal(OPTIMIZE_IDLE_TIMEOUT_MS, 120000);
+	assert.equal(OPTIMIZE_HOST_TIMEOUT_MS, 300000);
+	assert.equal(OPTIMIZE_CLIENT_TIMEOUT_MS, 310000);
+	assert.ok(OPTIMIZE_IDLE_TIMEOUT_MS < OPTIMIZE_HOST_TIMEOUT_MS);
+	assert.ok(OPTIMIZE_CLIENT_TIMEOUT_MS > OPTIMIZE_HOST_TIMEOUT_MS);
+	assert.equal(OPTIMIZE_NOTICE_MS, 4000);
+});
+
+// ── 思考等级选择 ────────────────────────────────────────────────────────────
+
+test("思考等级：优先 off，其次最低档，无元数据时不传", () => {
+	assert.equal(resolveOptimizeEffort([{ id: "off", name: "关闭" }, { id: "low" }, { id: "max" }]), "off");
+	// 官方文档保证 efforts 从低到高排序，取第一项即最低档
+	assert.equal(resolveOptimizeEffort([{ id: "minimal" }, { id: "low" }, { id: "high" }]), "minimal");
+	assert.equal(resolveOptimizeEffort(["off", "high"]), "off");
+	// 没有推理元数据 / 空数组 / 非数组 → 不传，交给适配器默认
+	assert.equal(resolveOptimizeEffort(undefined), undefined);
+	assert.equal(resolveOptimizeEffort([]), undefined);
+	assert.equal(resolveOptimizeEffort("off"), undefined);
+	assert.equal(resolveOptimizeEffort([{ name: "无 id" }, null, 42]), undefined);
+});
+
+// ── 斜杠命令切分 ────────────────────────────────────────────────────────────
+
+test("斜杠命令切分：命令与正文分离，前缀原样保留（含尾随空白）", () => {
+	assert.deepEqual(splitCommandPrefix("/plan 帮我优化这段"), { prefix: "/plan ", body: "帮我优化这段" });
+	assert.deepEqual(splitCommandPrefix("  /compact  继续"), { prefix: "  /compact  ", body: "继续" });
+	assert.deepEqual(splitCommandPrefix("/plan"), { prefix: "/plan", body: "" });
+});
+
+test("斜杠命令切分：普通文本整体是正文，不误判路径", () => {
+	assert.deepEqual(splitCommandPrefix("帮我看看 /usr/local/bin 下的脚本"), {
+		prefix: "",
+		body: "帮我看看 /usr/local/bin 下的脚本",
+	});
+	assert.deepEqual(splitCommandPrefix("// 这不是命令"), { prefix: "", body: "// 这不是命令" });
+	assert.deepEqual(splitCommandPrefix(""), { prefix: "", body: "" });
+	assert.deepEqual(splitCommandPrefix(null), { prefix: "", body: "" });
+});
+
+// ── clipboard 偏移 → detect 偏移 ────────────────────────────────────────────
+
+test("detect 偏移：纯文本时与 clipboard 偏移 1:1 相等", () => {
+	const tree = root([element("p", [text("abcde")])]);
+	assert.equal(detectOffsetFromComposer(tree, 0), 0);
+	assert.equal(detectOffsetFromComposer(tree, 3), 3);
+	assert.equal(detectOffsetFromComposer(tree, 5), 5);
+});
+
+test("detect 偏移：chip 内部的 clipboard 偏移退回 chip 起点（chip 只占 1）", () => {
+	const chip = element("span", [text("长文本")], { "data-composer-chip": true });
+	const tree = root([element("p", [text("看 "), chip, text(" 后续")])]);
+	// "看 " 占 clipboard 2 / detect 2；chip 占 clipboard 3 / detect 1
+	assert.equal(detectOffsetFromComposer(tree, 2), 2);
+	assert.equal(detectOffsetFromComposer(tree, 3), 2);
+	assert.equal(detectOffsetFromComposer(tree, 5), 3);
+	assert.equal(detectOffsetFromComposer(tree, 2 + 3 + 3), 2 + 1 + 3);
+});
+
+test("detect 偏移：多 block 的换行 gap 计入，非法输入返回 null", () => {
+	const tree = root([element("p", [text("ab")]), element("p", [text("cd")])]);
+	assert.equal(detectOffsetFromComposer(tree, 2), 2);
+	assert.equal(detectOffsetFromComposer(tree, 3), 3);
+	assert.equal(detectOffsetFromComposer(tree, 4), 4);
+	assert.equal(detectOffsetFromComposer(null, 1), null);
+	assert.equal(detectOffsetFromComposer(tree, -1), null);
+	assert.equal(detectOffsetFromComposer(tree, Number.NaN), null);
 });

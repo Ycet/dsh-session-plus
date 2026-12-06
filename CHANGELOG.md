@@ -4,6 +4,74 @@
 
 ---
 
+## v0.11.0
+
+### 中文
+
+**「优化提示词」升级为「完善提示词」**
+
+- 系统提示词从「只改表达」的 7 条规则重写为八节结构：绝对底线 / 先理解再动笔 / 允许的加工 / 允许的补全 / 信息缺失怎么办 / 语用类型 / 输出格式 / 稳定性与长度；优先级明确为「**语义保真 > 完善补全 > 简洁**」，三者冲突时永远服从靠前者。
+- 允许补全「缺了会让模型误判」的大逻辑：任务类型与交付形态、对象与使用场景、范围与关键边界、必要默认值、原文已暗示的验收点；禁止补细节（具体数值、具体步骤、具体 API / 技术方案、具体文件名）。
+- 信息缺口分两档处理：能推断的写成「如无特别说明，默认……」把选择权留给用户；确实无法推断的关键缺口才用 `[待补充：……]` 标注，最多 3 处，绝不用编造的值填坑。
+- 语用类型受保护：原文是疑问句就保持疑问收尾（可写得更聚焦），原文是命令句不得以新的提问或选项列表收尾。
+- 稳定性与长度：同一输入结果稳定、不为了「看起来不同」换同义词或调句式；不为凑长度扩写，补充到「任务能被执行」为止。
+- **输出统一用 Markdown 组织**（本次新增）：小节用 `##` 标题、并列要求用 `-` 列表、有先后顺序的用 `1.` 编号、关键约束用 `**加粗**`，需要对照多项条件时用表格。这是硬性要求，并分档执行：草稿 300 字以上必须给出 ≥2 个 `##` 小节；100–300 字至少用列表或编号；100 字以内可保持一段，但两条以上并列要求仍要用列表。不会用 ``` 围栏把整篇提示词包起来（原文自带的代码块照旧保留）。
+- **长稿允许结构重排**（本次新增）：草稿约 300 字以上、或明显包含多组并列要求时，可把同类要求归入小节标题、给并列条目加编号、把「输出要包含 A、B、C」整理成清单或表格；重排只能搬动原文已有的句子，**不得改写措辞、不得新增信息**，也不得为凑小节拆散单句；短稿或已经分点的草稿不强行分节。
+- 草稿以斜杠命令（如 `/plan`）开头时，**命令 chip 原样保留、只优化命令之后的正文**：改为代码层切分（`splitCommandPrefix`）+ 按 clipboard→detect 偏移换算替换区间（`detectOffsetFromComposer`），不再依赖模型自觉；提示词里的软约束保留作双保险。
+- 加载中再点一次按钮即**取消**：abort 在途请求、静默放弃、保留原草稿、不弹错误提示；按钮加载态改为可点击的「取消」并在 `aria-label` / `title` 上说明。
+- 思考等级不再跟随会话：优化请求固定压到模型支持的最低档（支持 `off` 就用 `off`，否则取最低档；模型没有推理元数据时不传）。「优化」是格式化元任务，高档推理只会把首字节推迟几十秒——此前跟随 `Max` 时正文还没吐出一个 token 就被墙钟超时误杀，界面显示「优化超时」。
+- 超时改为「空闲超时 + 总上限」：宿主连续 **120 秒**没有任何流事件（思考输出也算进展）才中止，另设 **300 秒**总上限兜底；客户端 **310 秒**，比宿主多 10 秒，保证用户看到的是宿主返回的确定失败。
+- 提示方式改为右下角 **toast**：与 `dsh-awesome-hud` 的报错 toast 同款（fixed 右下、纵向堆叠、错误红边红字、成功绿边绿字、4 秒自动消失），不再在输入框下方插入行内提示条；toast 用纯 DOM 渲染，组件卸载后也能显示完，且不受 composer 的 `overflow` 裁切。
+- 其余不变：替换仍走 `inputActions.insertText()`（一次 Ctrl / ⌘ + Z 精确回退）、空结果与「无变化」仍保护原文、请求仍只调 `llm.stream()` 且不向会话追加任何事件。
+
+**功能开关迁到「设置 → 辅助功能」独立页**
+
+- 九行功能开关不再塞进官方「通用」页，改为自建「**辅助功能**」设置页（`settings.section`，id `accessibility`、order 5），排在官方「通用」（0）之后、「模型」（10）之前；页面内纵向堆叠九行开关，行样式仍复用官方设置行（`.sp-set-row`，与官方同款 16px 内距 + 0.5px 分隔线）。
+- 页面按用户要求保持极简：不写页面标题、不写说明；九行开关按模块分成 **4 张卡片**（输入框与模型 / 账户菜单 / 窗口与会话 / 内容与渲染），卡内行的间距与分隔线沿用官方设置行，整组功能都隐藏时整卡不渲染。
+- 兼容处理：注册前先检查 `settings.section` 里是否已有同 id 页面，命中则不重复注册（将来官方若自带「辅助功能」页不会冲突）；旧运行时（无 `settings.section` 或 `slots.entries`）会静默跳过，不影响其余功能。
+
+**工程与测试**
+
+- `lib/prompt-optimize.js` 重写：新增 `OPTIMIZE_NOTICE_MS`、`OPTIMIZE_IDLE_TIMEOUT_MS`、`splitCommandPrefix()`、`detectOffsetFromComposer()`、`resolveOptimizeEffort()`，detect 测量重构为「渲染单元」（文本逐字符、chip/quote 按 textContent 长度计 clipboard 偏移且 detect 只占 1、BR 占 1、根下 block 之间 1 个换行）。
+- `lib/client.js` 同步内联镜像（系统提示词、切分与偏移换算、思考档位选择逐条一致），请求体不再携带 `reasoningEffort`（改由宿主按模型能力决定），按钮加载态可取消，`__internals` 增出 `splitCommandPrefix` / `detectOffsetFromComposer` / `resolveOptimizeEffort`。
+- 测试：`test/prompt-optimize.test.mjs` 17 → 24 例（新增超时常量、思考档位、斜杠切分、clipboard→detect 偏移），`test/prompt-optimize-client.test.mjs` 17 → 21 例（新增切分与偏移对拍、思考档位对拍、可取消的静态契约、提示走 toast 的静态契约），`test/prompt-optimize-host.test.mjs` 24 → 28 例（新增外部取消、连接关闭、思考档位压最低档与空闲超时四条链路），`test/client.test.mjs` 词典键 100 → 101。
+- 设置页迁移：`lib/client.js` 用 `ACCESSIBILITY_SECTION_ID = "accessibility"` / `ACCESSIBILITY_SECTION_ORDER = 5` 取代原来的 `FEATURE_ROW_ORDER = 90.5` / `FEATURE_ROW_STEP = 0.5`，新增 `AccessibilitySettingsSection` 页面组件与 `accessibilityCss()`，词典新增导航名 `accNav`（中英），`__internals` 同步导出。
+- 单元测试 166 → **182**，浏览器回归 49 不变，全量 215 → **231** 项全部通过。
+
+### English
+
+**Optimize prompt now completes/refines the draft instead of only polishing it**
+
+- The system prompt moved from seven "expression-only" rules to eight sections (hard limits / understand first / allowed rework / allowed completion / what to do with gaps / pragmatic type / output format / stability and length) with the explicit priority **semantic fidelity > completion > brevity**.
+- It may fill in the big logic an executable prompt needs (task type and deliverable, scope and boundaries, necessary defaults, acceptance points the draft already implies) but never details such as concrete numbers, steps, APIs or file names.
+- Gaps are handled in two tiers: inferable values become "unless otherwise specified" defaults, while truly unknowable gaps are marked `[FILL IN: …]` at most three times per draft — never filled with invented values.
+- Pragmatic type is preserved: a question stays a question, and a command never ends in a new list of follow-up questions.
+- Stability and length: identical input yields a stable result, synonyms and sentence patterns are not swapped just to look different, and the output stops once the task is executable.
+- **Output is now Markdown** (new): `##` sub-headings, `-` lists, `1.` numbered steps, `**bold**` for key constraints and tables when several conditions must be compared. This is mandatory and tiered: 300+ characters require at least two `##` sections; 100–300 characters need a list or numbered steps; 100 characters or less may stay one paragraph, but two or more parallel requirements still become a list. The whole prompt is never wrapped in a ``` fence (code blocks that already exist are kept).
+- **Structural tidy-up for long drafts** (new): when a draft is roughly 300+ characters or clearly carries several groups of requirements, related requirements may be grouped under sub-headings, parallel items numbered, and "the output must contain A, B, C" turned into a list or table; the tidy-up may only move sentences that already exist — **no rewording, no new information, and no splitting a single sentence just to fill a section**; short or already-structured drafts are left alone.
+- Drafts that start with a slash command (e.g. `/plan`) keep that command verbatim and only the text after it is optimized — split in code via `splitCommandPrefix()` plus a clipboard-to-detect offset conversion (`detectOffsetFromComposer()`) instead of trusting the model.
+- A second click while loading **cancels** the request silently (the draft is kept and no error notice appears); the button becomes a cancel control and says so in `aria-label` / `title`.
+- Reasoning effort no longer follows the session: the request is pinned to the model's lowest supported effort (`off` when available, otherwise the lowest one; omitted when the model exposes no reasoning metadata). Optimization is a formatting meta-task, so high effort only delays the first byte — with `Max` the old wall-clock budget expired before a single output token existed and surfaced as "optimize timed out".
+- Timeouts became an idle budget plus a hard cap: the host aborts only after **120 s** without any stream event (reasoning output counts as progress), with a **300 s** total cap, and the client waits **310 s** so the host's deterministic failure arrives first.
+- Notices now render as a **bottom-right toast** matching the one in `dsh-awesome-hud` (fixed bottom-right stack, red border/text for errors, green for success, auto-dismiss after four seconds) instead of a one-line strip under the composer card. Toasts are plain DOM, so they survive the button unmounting and are never clipped by the composer's `overflow`.
+- Unchanged: replacement still goes through `inputActions.insertText()` (one Ctrl / ⌘ + Z), empty or identical replies still keep the original, and the request still only calls `llm.stream()` with nothing appended to the session.
+
+**Feature switches moved to a dedicated Settings → Accessibility page**
+
+- The nine switches are no longer appended to the official General page. They now live on a plugin-owned **Accessibility** page (`settings.section`, id `accessibility`, order 5) between the official General (0) and Models (10) pages, stacked vertically and still reusing the official row styling (`.sp-set-row`, same 16px padding and 0.5px dividers).
+- The page is deliberately minimal: no page heading or description; the nine rows are grouped into **four cards** (composer & model / account menu / window & session / content & rendering) that keep the official row spacing and dividers, and a card is skipped entirely when all of its features are hidden.
+- Compatibility: registration first checks whether a `settings.section` with the same id already exists and skips if so (an official Accessibility page in a later DSH release cannot collide), and older runtimes without that slot or `slots.entries` simply skip it without affecting other features.
+
+**Engineering and tests**
+
+- `lib/prompt-optimize.js` rewritten: added `OPTIMIZE_NOTICE_MS`, `OPTIMIZE_IDLE_TIMEOUT_MS`, `splitCommandPrefix()`, `detectOffsetFromComposer()` and `resolveOptimizeEffort()`; detect measurement now models render units (text per character, chip/quote counted as their content length in the clipboard projection but one character in detect, BR as one, one newline between blocks).
+- `lib/client.js` mirrors are in sync (system prompt, splitting, offset conversion and effort selection), the request body no longer carries `reasoningEffort` (the host decides from model capabilities), the loading state is cancelable, and `__internals` exposes `splitCommandPrefix` / `detectOffsetFromComposer` / `resolveOptimizeEffort`.
+- Tests: `test/prompt-optimize.test.mjs` 17 → 24 (timeout constants, effort selection, slash splitting, clipboard-to-detect offsets), `test/prompt-optimize-client.test.mjs` 17 → 21 (splitting/offset and effort parity, cancelable contract, toast-only notifications), `test/prompt-optimize-host.test.mjs` 24 → 28 (external cancel, connection close, lowest-effort pinning, idle timeout), `test/client.test.mjs` locale keys 100 → 101.
+- Settings page: `lib/client.js` replaces `FEATURE_ROW_ORDER = 90.5` / `FEATURE_ROW_STEP = 0.5` with `ACCESSIBILITY_SECTION_ID = "accessibility"` / `ACCESSIBILITY_SECTION_ORDER = 5`, adds the `AccessibilitySettingsSection` component and `accessibilityCss()`, adds the `accNav` navigation label in both languages and exports the new pieces through `__internals`.
+- Unit tests 166 → **182**, browser regressions stay at 49, all 215 → **231** tests pass.
+
+---
+
 ## v0.10.0
 
 ### 中文

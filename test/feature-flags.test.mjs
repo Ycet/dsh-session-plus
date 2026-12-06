@@ -193,17 +193,19 @@ test("开关：toggle 取反，reset 后重新从 localStorage 读取", () => {
 	assert.equal(flags.get("provider-header"), true);
 });
 
-test("设置行：9 行与 9 个功能一一对应、order 递增、文案键中英齐备", () => {
+test("设置页：9 行与 9 个功能一一对应、页面注册在导航第 5 位、文案键中英齐备", () => {
 	const { mod, seen } = applyWithCapture({ storage: fakeStorage() });
 	const rows = mod.__internals.FEATURE_ROWS;
 	assert.equal(rows.length, 9);
 	assert.deepEqual(rows.map((row) => row.feature), mod.__internals.FEATURE_IDS, "开关顺序必须与功能清单一致");
 
-	const settings = seen.registrations.filter((spec) => spec.name === "settings.general.item");
-	assert.equal(settings.length, 9);
-	assert.deepEqual(settings.map((spec) => spec.id), rows.map((row) => row.id));
-	assert.deepEqual(settings.map((spec) => spec.order), [90.5, 91, 91.5, 92, 92.5, 93, 93.5, 94, 94.5]);
-	for (const spec of settings) assert.equal(spec.locale, "sessionPlus");
+	// v0.11.0：九行开关从「通用」迁到自建的「辅助功能」页，页面内按数组顺序堆叠。
+	const pages = seen.registrations.filter((spec) => spec.name === "settings.section");
+	assert.equal(pages.length, 1, "必须只有一个设置页条目");
+	assert.equal(pages[0].id, "accessibility");
+	assert.equal(pages[0].order, 5, "辅助功能页要排在官方「通用」0 与「模型」10 之间");
+	assert.equal(pages[0].locale, "sessionPlus");
+	assert.equal(seen.registrations.some((spec) => spec.name === "settings.general.item"), false, "通用设置里不得再注册行");
 
 	const dicts = seen.locales[0];
 	for (const row of rows) {

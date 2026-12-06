@@ -65,24 +65,24 @@ test("成功路径：拼接 text-delta 并回传原始文本", async () => {
 	assert.equal(llm.calls.length, 1);
 });
 
-test("调用参数：带上当前模型、思考等级、会话 id 与固定温度", async () => {
+test("调用参数：带上当前模型、会话 id 与固定温度", async () => {
 	const llm = fakeLlm(textStream("x"));
 	const ctx = fakeCtx({ llm });
 	await optimizePrompt(ctx, {
 		text: "帮我改这个函数",
 		provider: "openai",
 		model: "gpt-5-codex",
+		// 旧客户端可能还会带这个字段：宿主一律忽略，改由模型元数据决定。
 		reasoningEffort: "high",
 		sessionId: "s-1",
 	});
 	const args = llm.calls[0];
 	assert.equal(args.provider, "openai");
 	assert.equal(args.model, "gpt-5-codex");
-	assert.equal(args.reasoningEffort, "high");
 	assert.equal(args.sessionId, "s-1");
 	assert.equal(args.temperature, 0.3);
 	assert.equal(typeof args.system, "string");
-	assert.ok(args.system.includes("语言不变"));
+	assert.ok(args.system.includes("语义保真 > 完善补全 > 简洁"));
 	assert.deepEqual(args.messages, [{ role: "user", content: [{ type: "text", text: "帮我改这个函数" }] }]);
 	// 消息必须只有一条 user，且不得把会话历史拼进去
 	assert.equal(args.messages.length, 1);
@@ -98,11 +98,52 @@ test("调用参数：maxTokens 随原文长度增长且落在夹取区间内", a
 	assert.equal(long.calls[0].maxTokens, 32000);
 });
 
-test("调用参数：未提供 reasoningEffort 时传 undefined（跟随所选模型默认）", async () => {
-	const llm = fakeLlm(textStream("x"));
-	await optimizePrompt(fakeCtx({ llm }), { text: "原文", provider: "p", model: "m", reasoningEffort: "" });
-	assert.equal(llm.calls[0].reasoningEffort, undefined);
-	assert.equal(llm.calls[0].sessionId, undefined);
+test("思考等级：把模型能力压到最低档（off 优先，其次最低档）", async () => {
+	// 优化是格式化元任务：同类插件 4/5 都主动降档，避免 Max 下首字节前长时间空等。
+	const withOff = fakeLlm(textStream("x"));
+	withOff.resolveModelInfo = async () => ({ reasoning: { efforts: [{ id: "off" }, { id: "low" }, { id: "max" }] } });
+	await optimizePrompt(fakeCtx({ llm: withOff }), { text: "原文", provider: "p", model: "m" });
+	assert.equal(withOff.calls[0].reasoningEffort, "off");
+
+	const noOff = fakeLlm(textStream("x"));
+	noOff.resolveModelInfo = async () => ({ reasoning: { efforts: [{ id: "minimal" }, { id: "high" }] } });
+	await optimizePrompt(fakeCtx({ llm: noOff }), { text: "原文", provider: "p", model: "m" });
+	assert.equal(noOff.calls[0].reasoningEffort, "minimal");
+});
+
+test("思考等级：旧运行时没有 resolveModelInfo、或解析失败时一律不传", async () => {
+	const legacy = fakeLlm(textStream("x"));
+	await optimizePrompt(fakeCtx({ llm: legacy }), { text: "原文", provider: "p", model: "m" });
+	assert.equal(legacy.calls[0].reasoningEffort, undefined);
+
+	const broken = fakeLlm(textStream("x"));
+	broken.resolveModelInfo = async () => {
+		throw new Error("模型目录不可用");
+	};
+	await optimizePrompt(fakeCtx({ llm: broken }), { text: "原文", provider: "p", model: "m" });
+	assert.equal(broken.calls[0].reasoningEffort, undefined);
+
+	const noReasoning = fakeLlm(textStream("x"));
+	noReasoning.resolveModelInfo = async () => ({});
+	await optimizePrompt(fakeCtx({ llm: noReasoning }), { text: "原文", provider: "p", model: "m" });
+	assert.equal(noReasoning.calls[0].reasoningEffort, undefined);
+});
+
+test("空闲超时：思考期间持续有事件就不中止（Max 等级不再误杀）", async () => {
+	// 每 25ms 才来一个思考块，总耗时约 100ms；把空闲阈值设成 60ms：
+	// 只要「有流事件就重新计时」，就不会被误判成挂住（这正是墙钟时代的误杀点）。
+	const slow = {
+		async *stream() {
+			for (let i = 0; i < 4; i += 1) {
+				await new Promise((resolve) => setTimeout(resolve, 25));
+				yield { type: "reasoning-delta", text: `思考 ${i}` };
+			}
+			yield { type: "text-delta", text: "正文" };
+			yield { type: "finish", reason: { kind: "stop" } };
+		},
+	};
+	const result = await optimizePrompt(fakeCtx({ llm: slow }), { text: "原文", provider: "p", model: "m" }, { idleTimeoutMs: 60, timeoutMs: 5000 });
+	assert.deepEqual(result, { text: "正文" });
 });
 
 test("max-tokens 结束是正常产出：继续消费到流尾并返回文本", async () => {
@@ -209,6 +250,21 @@ test("无产出且超时 → 504 timeout", async () => {
 	);
 });
 
+test("外部取消信号 → 中止上游并抛 499 canceled", async () => {
+	const llm = {
+		async *stream(args) {
+			await new Promise((resolve) => {
+				args.signal.addEventListener("abort", resolve, { once: true });
+			});
+			throw Object.assign(new Error("aborted"), { name: "AbortError" });
+		},
+	};
+	const controller = new AbortController();
+	const pending = optimizePrompt(fakeCtx({ llm }), { text: "原文", provider: "p", model: "m" }, { signal: controller.signal });
+	setTimeout(() => controller.abort(), 5);
+	await assert.rejects(() => pending, { status: 499, code: "canceled" });
+});
+
 // ── 路由层 ─────────────────────────────────────────────────────────────────
 
 /** 造一个可写入的假请求：emitBody 控制请求体。 */
@@ -226,7 +282,12 @@ function fakeRequest({ method = "POST", host = "127.0.0.1:58403", headers = {}, 
 
 /** 假响应：记录状态码与响应体。 */
 function fakeResponse() {
+	const emitter = new EventEmitter();
 	return {
+		once: (...args) => emitter.once(...args),
+		off: (...args) => emitter.off(...args),
+		emit: (...args) => emitter.emit(...args),
+		writableEnded: false,
 		status: null,
 		headers: null,
 		body: "",
@@ -321,4 +382,25 @@ test("路由：上游失败 → 502", async () => {
 	const res = await driveRoute(handler, fakeRequest({}), fakeResponse(), raw);
 	assert.equal(res.status, 502);
 	assert.equal(res.json().ok, false);
+});
+
+test("连接中途关闭 → 中止上游并回 499", async () => {
+	const llm = {
+		async *stream(args) {
+			await new Promise((resolve) => {
+				args.signal.addEventListener("abort", resolve, { once: true });
+			});
+			throw Object.assign(new Error("aborted"), { name: "AbortError" });
+		},
+	};
+	const handler = createOptimizeHandler(fakeCtx({ llm }));
+	const req = fakeRequest({});
+	const res = fakeResponse();
+	const pending = handler(req, res);
+	req.emitBody(JSON.stringify({ text: "原文", provider: "p", model: "m" }));
+	// 模拟浏览器取消：连接关闭（响应尚未写完）
+	setTimeout(() => res.emit("close"), 5);
+	await pending;
+	assert.equal(res.status, 499);
+	assert.equal(res.json().code, "canceled");
 });
