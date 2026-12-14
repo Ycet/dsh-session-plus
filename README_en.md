@@ -9,7 +9,7 @@
 
 ![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)
 ![DSH](https://img.shields.io/badge/DSH-0.2.2--rc.5-blue?style=for-the-badge)
-![Version](https://img.shields.io/badge/Version-v0.11.1-blue?style=for-the-badge)
+![Version](https://img.shields.io/badge/Version-v0.11.2-blue?style=for-the-badge)
 
 </div>
 
@@ -23,7 +23,7 @@
 - 🎚 A `System / Light / Dark` **theme shortcut** at the very top of the account menu (react-bits Rubber Segment motion)
 - 🎛 A **Codex-style continuous slider** replacing the official `Reasoning effort` row (per-level colours plus a max-level energy layer, ported from `dsh-codex-effort-slider`)
 - 🪟 The **Open In… split button** on the new-session page header, which the official UI only renders once a conversation exists (fixed-positioned as the leftmost control of the button group; hidden while the right panel is open)
-- ⚙️ A **settings gear** at the right end of the sidebar account row (the official DSH settings icon), opening Settings → General in one click
+- ⚙️ A **settings gear** at the right end of the sidebar account row (the official DSH settings icon), opening Settings → General in one click; it steps aside while an official update or connection notice takes that spot
 - 🌐 A **language item** above Settings in the account menu (official globe icon plus the current language's native name), expanding into all eight languages DSH ships
 - 🧜 **Mermaid fences in replies render inline as SVG** (mermaid 11.17.2 in its own lazy chunk; diagram / source / copy / download toolbar; a card-style enlarge view where Ctrl / ⌘ + wheel or a trackpad pinch zooms, with drag panning; colours stay literal, so a theme switch recolours in place without re-rendering)
 - 🪟 **Disable the translucent sidebar** on macOS desktops (a Settings → Accessibility switch, on by default; implemented as a single official `overrideTokens()` layer with no injected CSS, and turning it off restores the official look)
@@ -112,6 +112,7 @@
 | Three-step fallback | Calls the shell's internal store handle first (`store.create().actions.openSection('general')` off the `settings.launcher` seat); when that internal field is unavailable it degrades to "open the account menu → click Settings", then to the General nav item — all invisible to the user |
 | No crowded look | While the sidebar is expanded the account trigger reserves room on the right so the name never sits under the gear; the 32×32 hit area makes it easy to hit |
 | Hidden when collapsed | Not shown while the sidebar is collapsed (`data-collapsed="true"`), and the reserved padding is dropped so the avatar stays centred |
+| Yields to official status | Since v0.11.2 the gear hides (and its reserved 40px right padding is dropped) whenever the official "new version" update pill or a connection indicator occupies that end of the same row, and it returns in place as soon as they leave; if the gear held focus it hands focus back to the account button. The decision reads node semantics only (`aria-disabled` / `data-phase` / `aria-haspopup` / `role`) — never hashed class names, never layout |
 | Works signed out | The account row exists when signed out too, and the gear keeps working (the settings panel does not depend on the account) |
 | Safe fallback | Silently injects nothing when the account row cannot be found or a third-party sidebar takes it over; if the settings panel still cannot be opened, only the tooltip changes to "Could not open the settings panel" and nothing else is affected |
 
@@ -203,10 +204,10 @@
 
 ```bash
 # Web
-dsh plugin --profile web add @ycet/dsh-session-plus@0.11.1
+dsh plugin --profile web add @ycet/dsh-session-plus@0.11.2
 
 # Desktop: fully quit DeepSeek Harness, then use its bundled CLI
-"<path-to-desktop-cli>" plugin --profile desktop add @ycet/dsh-session-plus@0.11.1
+"<path-to-desktop-cli>" plugin --profile desktop add @ycet/dsh-session-plus@0.11.2
 ```
 
 ### 2. Install from local source
@@ -217,7 +218,7 @@ cd <absolute-path-to-plugin> && pnpm install
 # Web
 dsh plugin --profile web add "@ycet/dsh-session-plus@link:<absolute-path-to-plugin>"
 
-# Desktop (current version: **v0.11.1**)
+# Desktop (current version: **v0.11.2**)
 "<path-to-desktop-cli>" plugin --profile desktop add "@ycet/dsh-session-plus@link:<absolute-path-to-plugin>"
 ```
 
@@ -227,11 +228,11 @@ The default macOS CLI is `/Applications/DeepSeek Harness.app/Contents/Resources/
 
 ```bash
 # Option 1: GitHub dependency (pinned to a release tag; requires git)
-dsh plugin --profile web add "github:Ycet/dsh-session-plus#v0.11.1"
+dsh plugin --profile web add "github:Ycet/dsh-session-plus#v0.11.2"
 # Desktop: replace --profile web with --profile desktop (using the desktop-bundled CLI)
 
 # Option 2: Release asset tarball (no git required)
-dsh plugin --profile web add "https://github.com/Ycet/dsh-session-plus/releases/download/v0.11.1/dsh-session-plus-0.11.1.tgz"
+dsh plugin --profile web add "https://github.com/Ycet/dsh-session-plus/releases/download/v0.11.2/dsh-session-plus-0.11.2.tgz"
 ```
 
 To uninstall, quit the app first, then run:
@@ -261,6 +262,8 @@ After restart, open any session:
 
 <details>
 <summary>Expand</summary>
+
+**v0.11.2**: fixes a positioning clash where the official update notice sat underneath the settings gear on desktop. When DSH finds a new version it renders a "new version" pill at the end of the same sidebar row as the account launcher; the gear hangs off the account-root node, but that node is not positioned, so its `position:absolute` resolved against the official `.triggerRow` and always landed on top of the pill. The gear now yields to official status elements: when the update pill (`button[aria-disabled]` without `data-phase` / `aria-haspopup`) or a connection indicator (`div[role="status"]` / `button[data-phase]`) occupies that end of the row, the account row is marked `data-sp-update`, the gear becomes `display:none` and its reserved 40px right padding is dropped; the next scan restores it in place once the official element leaves, and if the gear held focus it hands focus back to the account button. The account row also gains `position:relative` as a belt-and-braces fallback, so even if a future DSH build changes the official markup the gear can only move left of the official element instead of overlapping it. Behaviour on the web build is unchanged (there is no desktop update bridge, so the pill never appears). Adds 7 offline unit tests (including a per-probe diff against the inline mirror in `lib/client.js`) and 2 browser regressions: unit tests 185 → 192, browser regressions 49 → 51, 234 → 243 tests in total (offline cases green locally; browser cases need the verification environment).
 
 **v0.11.1**: the **Optimize prompt** pass is rewritten again — no more "fidelity plus conservative completion". It now turns the draft into a **requirements sheet** in the EARS style of `prompt-optimizer-zh`. The skeleton is fixed: "Please <verb> <object>, requiring:" followed by `- Dimension: value` lines (dimensions are 2–6 characters, 4–10 lines in total). Behavioural requirements use the **five EARS patterns** (generic "shall", event-driven "when <trigger>, shall", state-driven "while <state>, shall", abnormal "if <condition>, then shall", optional "if the feature is included, shall"), one requirement per line with a concrete trigger. Writing and content tasks switch to a dimension list (length / audience / tone / structure / source / taboos); mixed tasks are split into "## Functional requirements" and "## Content requirements". **Vagueness is resolved into values**: fuzzy amounts become numbers or closed ranges, structure becomes an arrow sequence, and eleven hedging phrases are banned (`to be filled in`, `unless otherwise specified`, `depending on the situation`, `as appropriate`, `optional`, `suggested`, `etc.`, `or similar`, `preferably`, `as much as possible`). External facts the draft cannot supply (real names, dates, amounts, accounts) are written as "subject to my confirmation" rather than left blank. The old eight-section prompt and its "semantic fidelity > completion > brevity" priority are removed entirely. Unit tests 182 → 185, all 234 tests pass.
 
@@ -381,7 +384,7 @@ dsh plugin --profile web remove @ycet/dsh-session-plus
 | Mermaid diagrams | Relies on the official `conversation.chat.markdown.fence` hoc seat and the `require.async` chunk route (`/plugins/<id>/client.*.js?rev=`); without either, the official code block is kept silently. Rendering happens locally in the browser and makes no network calls. Colours come from five `--dsw-alias-*` tokens (with built-in light/dark fallbacks) and are written into the SVG as literals; theme switches rewrite those literals in place |
 | Browser | Modern Chrome / Safari / Edge |
 | Theme switch | Relies on the official `settings.launcher` seat and the `role="menu"` popup structure; degrades silently when they change |
-| Settings gear | Relies on the official account-row structure (`data-inset` container plus the `[aria-haspopup="menu"]` trigger) and the `dsw-icon-settings-outline-medium` sprite; opening the panel prefers the `settings.launcher` internal store handle and degrades to menu clicks, only changing the tooltip when everything fails |
+| Settings gear | Relies on the official account-row structure (`data-inset` container plus the `[aria-haspopup="menu"]` trigger) and the `dsw-icon-settings-outline-medium` sprite; opening the panel prefers the `settings.launcher` internal store handle and degrades to menu clicks, only changing the tooltip when everything fails. The v0.11.2 avoidance check also depends on the official update pill (`button[aria-disabled]` without `data-phase` / `aria-haspopup`) and connection indicator (`div[role="status"]` or `button[data-phase]`) semantics; if those change, the gear falls back to sitting left of the official element (the account row is `position:relative`) instead of overlapping it |
 | Account-menu language | Relies on the official Settings item inside the account menu and the `locale` service (`getSnapshot()` / `setLocale()`); new language rows are not injected when either is missing |
 | Effort slider | Relies on the official `Reasoning effort` row (`button[role="menuitem"]` plus its label/value spans) and the `modelDirectories` service; degrades silently when they change |
 | New-session button | Relies on the official `conversation.hero.options` seat, the official "expand right panel" button (`[data-sidebar-right-expand]`, inside `[data-conversation-header-corner]`) as its anchor, and the host routes `GET /open-in-app/apps` / `POST /open-in-app/open`; renders nothing if any is missing. The button is a fixed-position node on `document.body` and does not depend on the corner container's layout |
@@ -396,7 +399,7 @@ dsh plugin --profile web remove @ycet/dsh-session-plus
 npm test
 ```
 
-**182 unit tests + 49 browser regressions**. Browser tests require the official DSH runtime and Playwright supplied by the verification environment; plain `npm test` skips those 49 cases. Ten of them live in `test/desktop-browser.test.mjs`, a v0.6 / v0.7-era fixture that needs `SESSION_PLUS_TEST_DESKTOP_BROWSER=1` (the official `ModelSelect` no longer exports the way that fixture expects); the other 39 all pass on real Chrome. Enable the isolated fixtures with the following command (no model calls):
+**192 unit tests + 51 browser regressions**. Browser tests require the official DSH runtime and Playwright supplied by the verification environment; plain `npm test` skips those 51 cases. Ten of them live in `test/desktop-browser.test.mjs`, a v0.6 / v0.7-era fixture that needs `SESSION_PLUS_TEST_DESKTOP_BROWSER=1` (the official `ModelSelect` no longer exports the way that fixture expects); the other 41 all pass on real Chrome. Enable the isolated fixtures with the following command (no model calls):
 
 ```bash
 SESSION_PLUS_TEST_RUNTIME="<path-to-extracted-desktop-dsh>" \
@@ -422,8 +425,8 @@ Coverage:
 - **Account-menu anchoring**: side-top placement, viewport clamping, 4px tolerance acceptance and rejection, post-insertion self-correction
 - **Browser runtime**: official model menu, live directory updates, multi-session isolation, unmount cleanup
 - **Theme switch (real Menu primitive)**: injection point and panel fit, single write per click without closing the menu, single commit per drag, arrow keys and focus, close cleanup and reopen state, external theme changes, reduced-motion landing, no injection into other popups
-- **Account-row gear / language row (offline)**: locale-snapshot cleaning (rows missing an id or native name, or with illegal values, are dropped while the official order is kept), nav-item index sorted by `order` stably, and collapsed-state detection
-- **Account-row gear / language row (real DOM)**: the gear is always there with the official icon and opens General through the shell's store handle, degrades to the account-menu Settings item when that handle is missing, disappears while the sidebar is collapsed and returns afterwards; the language row sits directly above Settings and shows the current native name, the flyout lists every language with the current one checked and keeps the menu open after a pick, each feature disappears as soon as its switch is turned off, and the theme strip renders one official icon per slot with its accessible name preserved
+- **Account-row gear / language row (offline)**: locale-snapshot cleaning (rows missing an id or native name, or with illegal values, are dropped while the official order is kept), nav-item index sorted by `order` stably, collapsed-state detection, and official status detection (every update-pill phase, both connection-indicator shapes, no false positives on the account / settings triggers, tolerant of illegal input) plus a per-probe diff against the inline mirror in `lib/client.js`
+- **Account-row gear / language row (real DOM)**: the gear is always there with the official icon and opens General through the shell's store handle, degrades to the account-menu Settings item when that handle is missing, disappears while the sidebar is collapsed and returns afterwards; the gear hides and drops its reserved padding while the official update pill or a connection indicator appears and returns in place afterwards with focus handed back to the account button, the language row sits directly above Settings and shows the current native name, the flyout lists every language with the current one checked and keeps the menu open after a pick, each feature disappears as soon as its switch is turned off, and the theme strip renders one official icon per slot with its accessible name preserved
 - **Effort slider (offline harness)**: injection into the official row (padding / wrap / height, official spans and chevron preserved), level mapping and detents, energy and particle maths, motion engine convergence without overshoot, write-back contract (single commit, correct `provider`/`model`/`reasoningEffort`, dedupe), rollback plus inline message on failure, per-row restoration on close, fail-open when the menu is closed, seat tinting, and the i18n hook falling back to the upstream copy
 - **Effort slider (real `ModelSelect`)**: slider fills the second line of the official row, a drag to the far right writes `max` once and keeps the menu open, closing the menu restores the row's inline styles, End / ArrowLeft write back through the keyboard, right-click opens no settings panel even with a foreign document-level listener installed, and a model without effort levels gets no slider at all
 - **Feature switches (offline)**: all-on defaults, `localStorage` write/read-back, tolerance for corrupt JSON / non-objects / illegal values, write failures in private mode, unknown ids ignored, subscription dedupe and unsubscribe, `reset` re-read, plus row ordering and bilingual copy completeness

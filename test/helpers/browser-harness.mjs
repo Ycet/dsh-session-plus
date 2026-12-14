@@ -536,7 +536,8 @@ export async function accountExtrasHarness() {
 		};
 
 		// 账户行、菜单与设置面板的最小结构：与官方 AccountMenu / SettingsRoot 的对外契约一致。
-		let state = { open: false, wide: true, dialog: false, section: 1, storeEnabled: true, openedSection: null, openCalls: 0, selected: null };
+		// official 模拟官方在 triggerRow 末尾追加的状态元素：none / update / connection / both。
+		let state = { open: false, wide: true, dialog: false, section: 1, storeEnabled: true, openedSection: null, openCalls: 0, selected: null, official: 'none' };
 		let renderApp = () => {};
 		const rerender = () => renderApp();
 		const shell = {
@@ -582,12 +583,44 @@ export async function accountExtrasHarness() {
 		const setFlag = (id, value) => plusModule2.__internals.featureFlags.set(id, value);
 
 		const SECTIONS = ['账户与余额', '通用设置', '模型'];
+
+		// v0.11.2：还原官方 SettingsRoot 的三层结构 ——
+		// 外层 triggerRow（position:relative，官方 .triggerRow）→ 席位锚点
+		// [data-slot="settings.launcher"]（display:contents，官方 SlotOutlet）
+		// → 账户行根 [data-inset]（官方 AccountMenu .root，齿轮挂在这里）。
+		// 官方更新胶囊 / 连接状态是 triggerRow 的直接子元素，旧夹具把它们和账户行
+		// 放在同一层，导致「齿轮压在胶囊上」的定位缺陷在测试里复现不出来。
+		function officialStatusNodes() {
+			const nodes = [];
+			if (state.official === 'update' || state.official === 'both') {
+				nodes.push(h('button', {
+					key: 'official-update',
+					type: 'button',
+					id: 'official-update',
+					'aria-disabled': 'false',
+					'aria-label': '新版本',
+					style: { height: '28px', padding: '0 8px', border: '1px solid #9db8f0', borderRadius: '8px', background: '#eef2fe', color: '#3b6fd4', fontSize: '12px', cursor: 'pointer' },
+				}, '新版本'));
+			}
+			if (state.official === 'connection' || state.official === 'both') {
+				nodes.push(h('button', {
+					key: 'official-connection',
+					type: 'button',
+					id: 'official-connection',
+					'data-phase': 'disconnected',
+					'aria-label': '连接中断，正在重试',
+					style: { height: '28px', padding: '0 8px', border: '1px solid #e3b341', borderRadius: '8px', background: '#fdf6e3', color: '#8a6d1f', fontSize: '12px', cursor: 'pointer' },
+				}, '连接中断'));
+			}
+			return nodes;
+		}
+
 		function App() {
-			const row = h('div', {
+			const account = h('div', {
+				key: 'account-row',
 				id: 'account-row',
 				'data-inset': 'true',
-				'data-slot': 'settings.launcher',
-				style: { position: 'relative', width: '260px', padding: '8px', background: '#f5f5f7', borderRadius: '10px' },
+				style: { flex: '1 1 auto', minWidth: '0' },
 			}, [
 				h(primitives.Menu, {
 					key: 'menu',
@@ -629,6 +662,17 @@ export async function accountExtrasHarness() {
 					}, label))))
 					: null,
 			]);
+			const row = h('div', {
+				id: 'trigger-row',
+				style: { position: 'relative', display: 'flex', alignItems: 'center', gap: '8px', width: '260px', padding: '8px', background: '#f5f5f7', borderRadius: '10px' },
+			}, [
+				h('div', {
+					key: 'launcher',
+					'data-slot': 'settings.launcher',
+					style: { display: 'contents' },
+				}, account),
+				...officialStatusNodes(),
+			]);
 			return row;
 		}
 		const root = builtins['react-dom/client'].createRoot(document.getElementById('test-root'));
@@ -640,6 +684,9 @@ export async function accountExtrasHarness() {
 			close: () => { state.open = false; rerender(); },
 			isOpen: () => state.open,
 			setWide(value) { state.wide = value; rerender(); },
+			/** 切换官方状态元素：none / update / connection / both（v0.11.2 齿轮避让）。 */
+			setOfficial(kind) { state.official = kind; rerender(); },
+			official: () => state.official,
 			storeEnabled(value) { state.storeEnabled = value; },
 			openedSection: () => state.openedSection,
 			openCalls: () => state.openCalls,

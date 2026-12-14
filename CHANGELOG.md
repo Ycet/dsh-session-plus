@@ -4,6 +4,48 @@
 
 ---
 
+## v0.11.2
+
+### 中文
+
+**官方更新提示出现时，设置齿轮自动让位**
+
+- 修复桌面端「官方更新胶囊压住侧栏设置齿轮」的定位冲突：齿轮挂在官方账户行根节点（`AccountMenu` 的 `[data-inset]`）上，但该节点本身不定位，`.sp-gear{position:absolute}` 实际锚定到官方设置行 `.triggerRow`（`position:relative`）；官方 `DesktopUpdateIndicator`（文案 `desktop.update.available` =「新版本」）正是同一行的末尾子元素，因此胶囊一出现就必然压在齿轮上。
+- 新增官方状态元素判定：更新胶囊 = `button` 且带 `aria-disabled`、不带 `data-phase` 与 `aria-haspopup`（下载态 spinner 与错误态圆点都没有 svg，故判定刻意不依赖图标）；连接状态 = `div[role="status"]`（恢复态）或 `button[data-phase]`（断线 / 重连态）。官方账户菜单触发器（`aria-haspopup="menu"`）与设置入口（`aria-haspopup="dialog"`）不会被误判。
+- 行为：命中时给账户行打 `data-sp-update="true"` → 齿轮 `display:none`，同时撤掉为齿轮预留的 40px 右内边距；官方元素消失后下一轮扫描立即原位恢复（位置与 v0.11.1 完全一致）。隐藏瞬间若齿轮持有焦点，焦点回退到账户菜单按钮，键盘用户不会掉到 `body`。
+- 定位兜底：账户行补 `position:relative`，齿轮锚定账户行自身而不是 `.triggerRow`。即使官方改版导致特征识别失效，齿轮也只会退到官方元素左侧，而不是重叠。
+- 判定只读节点语义（`tag` / `role` / `aria-disabled` / `data-phase` / `aria-haspopup`），不依赖带构建哈希的 CSS Module 类名，也不读 `getBoundingClientRect`（避免账户行每次 DOM 变更都强制重排）。
+- Web 端行为不变：没有桌面更新桥，胶囊永远不会出现。
+- 「设置 → 辅助功能」里该开关的描述补一句联动说明（中 / 英各一处）。
+
+**工程与测试**
+
+- `lib/account-extras.js` 新增 `officialStatusKind()` / `occupiedByOfficialStatus()` 纯函数；`lib/client.js` 内联镜像并在 `exports.__internals` 暴露，新增 `statusProbe()` / `hasOfficialStatusSibling()` / `findStatusRow()` / `releaseGearFocus()` / `syncOccupiedByStatus()`，接到既有 `syncGear()`（每轮扫描判定）；`clearRoot()` 同时清理 `data-sp-account-row`、`data-sp-gear`、`data-sp-update`，关闭开关或卸载后无残留。
+- CSS 三处：新增 `[data-sp-account-row]{position:relative}` 与 `[data-sp-account-row][data-sp-update="true"] .sp-gear{display:none}`，内边距规则追加 `:not([data-sp-update="true"])`。新属性不在 `MutationObserver` 的 `attributeFilter` 内，不会自激循环。
+- 测试：`test/account-extras.test.mjs` 5 → 12 例（官方状态判定 5 例 + 镜像差分 2 例）；`test/helpers/browser-harness.mjs` 的账户夹具还原为官方三层结构（`triggerRow` → `[data-slot="settings.launcher"]`（`display:contents`）→ `[data-inset]`）并新增 `fixture.setOfficial('none'|'update'|'connection'|'both')`；`test/account-extras-browser.test.mjs` 6 → 8 例（胶囊出现 → 隐藏 + 内边距撤销、胶囊移走 → 恢复；连接状态让位 + 焦点回退）。
+- 单元测试 185 → **192**，浏览器回归 49 → **51**，全量 234 → **243** 项；本机离线用例全绿，浏览器用例仍需验收环境提供官方前端运行时与 Playwright。
+
+### English
+
+**The settings gear steps aside while the official update notice is shown**
+
+- Fixes a desktop-only positioning clash: the gear hangs off the official account-row root (`AccountMenu`'s `[data-inset]`), but that node is not positioned, so `.sp-gear{position:absolute}` resolved against the official `.triggerRow` (`position:relative`). The official `DesktopUpdateIndicator` (label `desktop.update.available` = "new version") is the last child of that very row, so the pill always ended up under the gear.
+- Adds official status detection: the update pill is a `button` carrying `aria-disabled` without `data-phase` or `aria-haspopup` (the downloading spinner and the error dot carry no svg, so the check deliberately ignores icons); the connection indicator is `div[role="status"]` (recovered) or `button[data-phase]` (outage / retry). The account trigger (`aria-haspopup="menu"`) and the settings entry (`aria-haspopup="dialog"`) are never misread.
+- Behaviour: on a hit the account row gets `data-sp-update="true"` → the gear becomes `display:none` and its reserved 40px right padding is dropped; the next scan restores it in place as soon as the official element leaves (identical geometry to v0.11.1). If the gear held focus when it hides, focus is handed back to the account button so keyboard users never drop to `body`.
+- Positioning fallback: the account row gains `position:relative`, so the gear anchors to itself rather than `.triggerRow`. Even if a future DSH build breaks the semantics check, the gear can only move left of the official element instead of overlapping it.
+- Detection reads node semantics only (`tag` / `role` / `aria-disabled` / `data-phase` / `aria-haspopup`): no hashed CSS Module class names and no `getBoundingClientRect` (which would force a reflow on every DOM change in that row).
+- Web behaviour is unchanged: with no desktop update bridge the pill never appears.
+- The settings switch description gains one sentence about the interaction (Chinese and English).
+
+**Engineering and tests**
+
+- `lib/account-extras.js` adds the pure `officialStatusKind()` / `occupiedByOfficialStatus()`; `lib/client.js` mirrors them and exposes the mirror through `exports.__internals`, adds `statusProbe()` / `hasOfficialStatusSibling()` / `findStatusRow()` / `releaseGearFocus()` / `syncOccupiedByStatus()` and hooks them into the existing `syncGear()` (evaluated on every scan); `clearRoot()` now also clears `data-sp-account-row`, `data-sp-gear` and `data-sp-update`, so disabling the switch or unloading leaves nothing behind.
+- Three CSS changes: `[data-sp-account-row]{position:relative}`, `[data-sp-account-row][data-sp-update="true"] .sp-gear{display:none}`, and `:not([data-sp-update="true"])` on the reserved-padding rule. The new attribute is outside the `MutationObserver` `attributeFilter`, so it cannot loop.
+- Tests: `test/account-extras.test.mjs` 5 → 12 (five status-detection cases plus two mirror diffs); the `test/helpers/browser-harness.mjs` account fixture is rebuilt as the official three-level structure (`triggerRow` → `[data-slot="settings.launcher"]` with `display:contents` → `[data-inset]`) with a new `fixture.setOfficial('none'|'update'|'connection'|'both')`; `test/account-extras-browser.test.mjs` 6 → 8 (pill appears → hidden plus padding dropped, pill leaves → restored; connection indicator yields plus focus hand-back).
+- Unit tests 185 → **192**, browser regressions 49 → **51**, 234 → **243** tests in total; offline cases are green locally, browser cases still need the official runtime and Playwright from the verification environment.
+
+---
+
 ## v0.11.1
 
 ### 中文

@@ -24,6 +24,17 @@ async function readState(page) {
 				const marked = document.querySelector('[data-sp-account-row]');
 				return marked ? marked.getAttribute('data-sp-collapsed') : null;
 			})(),
+			// v0.11.2：官方状态元素占位标记、为齿轮预留的右内边距、以及焦点归属。
+			gearUpdateMark: (() => {
+				const marked = document.querySelector('[data-sp-account-row]');
+				return marked ? marked.getAttribute('data-sp-update') : null;
+			})(),
+			triggerPaddingEnd: (() => {
+				const trigger = document.querySelector('#account-trigger');
+				return trigger ? window.getComputedStyle(trigger).paddingInlineEnd : null;
+			})(),
+			gearFocused: gear ? document.activeElement === gear : false,
+			activeId: document.activeElement && document.activeElement.id ? document.activeElement.id : null,
 			menuOpen: Boolean(menu),
 			rowCount: document.querySelectorAll('[data-sp-language-row]').length,
 			rowName: name ? name.textContent : null,
@@ -103,6 +114,73 @@ test('设置齿轮：侧栏收起（data-collapsed）时隐藏', options, async 
 		assert.equal(state.gearCollapsed, 'true');
 		assert.equal(state.gearDisplay, 'none', '收起态齿轮必须不可见');
 		await page.evaluate(() => fixture.setWide(true));
+		await page.waitForFunction(() => window.getComputedStyle(document.querySelector('[data-sp-settings-gear]')).display !== 'none');
+		assert.deepEqual(fixture.errors, []);
+	} finally {
+		await fixture.close();
+	}
+});
+
+test('官方状态避让：更新胶囊出现时齿轮隐藏并撤销预留内边距，胶囊移走后原位恢复', options, async () => {
+	const fixture = await accountExtrasHarness();
+	try {
+		const { page } = fixture;
+		await page.waitForSelector('[data-sp-settings-gear]');
+		const before = await readState(page);
+		assert.notEqual(before.gearDisplay, 'none', '没有官方状态元素时齿轮必须可见');
+		assert.equal(before.triggerPaddingEnd, '40px', '齿轮可见时为它预留 40px 右内边距');
+		assert.equal(before.gearUpdateMark, null, '未占用时不应有 data-sp-update 标记');
+
+		await page.evaluate(() => fixture.setOfficial('update'));
+		await page.waitForFunction(() => {
+			const marked = document.querySelector('[data-sp-account-row]');
+			const gear = document.querySelector('[data-sp-settings-gear]');
+			return Boolean(marked && marked.getAttribute('data-sp-update') === 'true'
+				&& gear && window.getComputedStyle(gear).display === 'none');
+		});
+		const hidden = await readState(page);
+		assert.equal(hidden.gearCount, 1, '隐藏靠 CSS display:none，节点不应被移除');
+		assert.notEqual(hidden.triggerPaddingEnd, '40px', '齿轮隐藏时不再为它预留内边距');
+
+		await page.evaluate(() => fixture.setOfficial('none'));
+		await page.waitForFunction(() => {
+			const marked = document.querySelector('[data-sp-account-row]');
+			const gear = document.querySelector('[data-sp-settings-gear]');
+			return Boolean(marked && !marked.hasAttribute('data-sp-update')
+				&& gear && window.getComputedStyle(gear).display !== 'none');
+		});
+		const restored = await readState(page);
+		assert.equal(restored.triggerPaddingEnd, '40px', '胶囊消失后内边距还原');
+		assert.deepEqual(fixture.errors, []);
+	} finally {
+		await fixture.close();
+	}
+});
+
+test('官方状态避让：连接状态同样让位，且隐藏瞬间把焦点交还账户按钮', options, async () => {
+	const fixture = await accountExtrasHarness();
+	try {
+		const { page } = fixture;
+		await page.waitForSelector('[data-sp-settings-gear]');
+		await page.evaluate(() => document.querySelector('[data-sp-settings-gear]').focus());
+		assert.equal((await readState(page)).gearFocused, true, '前置条件：焦点应在齿轮上');
+
+		await page.evaluate(() => fixture.setOfficial('connection'));
+		await page.waitForFunction(() => {
+			const marked = document.querySelector('[data-sp-account-row]');
+			const gear = document.querySelector('[data-sp-settings-gear]');
+			return Boolean(marked && marked.getAttribute('data-sp-update') === 'true'
+				&& gear && window.getComputedStyle(gear).display === 'none');
+		});
+		const handoff = await readState(page);
+		assert.equal(handoff.gearFocused, false, '齿轮隐藏后不应继续持有焦点');
+		assert.equal(handoff.activeId, 'account-trigger', '焦点应回退到账户菜单按钮');
+
+		// 同时出现两类官方元素也不重复处理，标记只有一份。
+		await page.evaluate(() => fixture.setOfficial('both'));
+		await page.waitForFunction(() => document.querySelectorAll('[data-sp-account-row][data-sp-update]').length === 1);
+
+		await page.evaluate(() => fixture.setOfficial('none'));
 		await page.waitForFunction(() => window.getComputedStyle(document.querySelector('[data-sp-settings-gear]')).display !== 'none');
 		assert.deepEqual(fixture.errors, []);
 	} finally {

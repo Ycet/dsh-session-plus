@@ -9,7 +9,7 @@
 
 ![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)
 ![DSH](https://img.shields.io/badge/DSH-0.2.2--rc.5-blue?style=for-the-badge)
-![Version](https://img.shields.io/badge/Version-v0.11.1-blue?style=for-the-badge)
+![Version](https://img.shields.io/badge/Version-v0.11.2-blue?style=for-the-badge)
 
 </div>
 
@@ -23,7 +23,7 @@
 - 🎚 账户菜单最上方提供 `跟随系统 / 浅色 / 深色` **主题快捷切换**（react-bits Rubber Segment 动效）
 - 🎛 官方模型菜单「推理等级」一行改造为 **Codex 风格连续滑条**（一档一色 + 最高档能量层，迁自 `dsh-codex-effort-slider`）
 - 🪟 新建会话页标题栏补上 **Open In… 分体按钮**（官方只在对话页提供；固定定位在整组按钮最左侧，右侧面板展开时自动隐藏）
-- ⚙️ 侧栏底部账户行右侧常驻**设置齿轮**（直接复用 DSH 内置设置图标），点击直达「设置 → 通用」
+- ⚙️ 侧栏底部账户行右侧常驻**设置齿轮**（直接复用 DSH 内置设置图标），点击直达「设置 → 通用」；官方更新提示或连接状态占用该位置时自动让位
 - 🌐 账户菜单「设置」上方新增**语言项**（官方地球图标 + 当前语言原生名），展开即可切换 DSH 支持的 8 种界面语言
 - 🧜 助手回复、用户消息与推理块里的 **mermaid 代码块自动渲染为 SVG 图**（内置 11.17.2 懒加载 chunk，图表 / 源码 / 复制 / 下载 SVG 四态工具条；放大为卡片式浮层，按住 Ctrl / ⌘ 滚动滚轮或触控板捏合缩放、左键拖拽平移；切主题就地换色、零重绘）
 - 🪟 macOS 桌面端可**关闭侧栏半透明**（「设置 → 辅助功能」页开关，默认开启；只通过官方 `overrideTokens()` 叠一层 token，不注入 CSS，关闭立即还原）
@@ -110,6 +110,7 @@
 | 一键直达 | 点击直接打开「设置 → 通用」，不再需要「点开账户卡片 → 点设置」两步 |
 | 三级兜底 | 先调用官方设置外壳的内部 store 句柄（`settings.launcher` 席位的 `store.create().actions.openSection('general')`）；内部字段不可用时自动降级为「展开账户菜单 → 点设置项 → 点通用设置」，全程无感 |
 | 收起态隐藏 | 侧栏收起（`data-collapsed="true"`）时不显示，避免与头像叠压；同时自动撤掉账户行给齿轮让出的内边距 |
+| 官方状态让位 | v0.11.2 起，官方「新版本」更新胶囊或连接状态指示占用同一行右侧时，齿轮自动隐藏并撤掉为它预留的 40px 右内边距；官方元素消失后立即原位恢复（齿轮正持有焦点时，焦点回退到账户菜单按钮）。判定只读节点语义（`aria-disabled` / `data-phase` / `aria-haspopup` / `role`），不依赖带构建哈希的类名，也不读布局 |
 | 未登录也显示 | 未登录时账户行依旧存在，齿轮照常可点（设置面板与登录状态无关） |
 | 安全降级 | 找不到账户行、或账户行被第三方侧栏接管时静默不注入；设置面板打不开时只把悬停提示改成「无法打开设置面板」，不影响其它功能 |
 
@@ -201,10 +202,10 @@
 
 ```bash
 # Web 端
-dsh plugin --profile web add @ycet/dsh-session-plus@0.11.1
+dsh plugin --profile web add @ycet/dsh-session-plus@0.11.2
 
 # 桌面端：先完全退出 DeepSeek Harness，再用应用自带 CLI
-"<path-to-desktop-cli>" plugin --profile desktop add @ycet/dsh-session-plus@0.11.1
+"<path-to-desktop-cli>" plugin --profile desktop add @ycet/dsh-session-plus@0.11.2
 ```
 
 ### 2. 从本地源码安装
@@ -215,7 +216,7 @@ cd <absolute-path-to-plugin> && pnpm install
 # Web 端
 dsh plugin --profile web add "@ycet/dsh-session-plus@link:<absolute-path-to-plugin>"
 
-# 桌面端（当前版本：**v0.11.1**）
+# 桌面端（当前版本：**v0.11.2**）
 "<path-to-desktop-cli>" plugin --profile desktop add "@ycet/dsh-session-plus@link:<absolute-path-to-plugin>"
 ```
 
@@ -225,11 +226,11 @@ macOS 默认安装位置的 CLI 为 `/Applications/DeepSeek Harness.app/Contents
 
 ```bash
 # 方式一：GitHub 依赖（锁定版本 tag，需本机有 git）
-dsh plugin --profile web add "github:Ycet/dsh-session-plus#v0.11.1"
+dsh plugin --profile web add "github:Ycet/dsh-session-plus#v0.11.2"
 # 桌面端：把 --profile web 换成 --profile desktop（使用桌面端自带 CLI）
 
 # 方式二：Release 资产 tarball（无需 git）
-dsh plugin --profile web add "https://github.com/Ycet/dsh-session-plus/releases/download/v0.11.1/dsh-session-plus-0.11.1.tgz"
+dsh plugin --profile web add "https://github.com/Ycet/dsh-session-plus/releases/download/v0.11.2/dsh-session-plus-0.11.2.tgz"
 ```
 
 卸载同样需退出应用，再运行：
@@ -259,6 +260,8 @@ npm exec @deepseek-ai/dsh web
 
 <details>
 <summary>点击展开</summary>
+
+**v0.11.2**：修复桌面端「官方更新提示压住设置齿轮」的定位冲突。DSH 检测到新版本时会在侧栏账户行同一行末尾渲染一个「新版本」胶囊，而插件齿轮虽然挂在账户行根节点上，却因为该节点本身没有定位、`position:absolute` 实际锚定到官方设置行 `.triggerRow`，于是必然压在胶囊上。现在齿轮按官方状态元素的语义特征让位——更新胶囊（`button[aria-disabled]` 且不带 `data-phase` / `aria-haspopup`）或连接状态（`div[role="status"]` / `button[data-phase]`）占用该行右侧时，账户行被打上 `data-sp-update`，齿轮 `display:none` 且同时撤掉为它预留的 40px 右内边距；官方元素消失后下一轮扫描立即原位恢复；隐藏瞬间若齿轮持有焦点，焦点回退到账户菜单按钮。另外给账户行补 `position:relative` 做兜底：即使官方改版导致特征识别失效，齿轮也只会退到官方元素左侧，而不是压在上面。Web 端行为不变（没有桌面更新桥，胶囊不会出现）。新增 7 项离线单测（含 `lib/client.js` 内联镜像差分）与 2 项浏览器回归，单元测试 185 → 192、浏览器回归 49 → 51，全量 234 → 243 项（离线用例全绿，浏览器用例需验收环境）。
 
 **v0.11.1**：「优化提示词」再次推翻重写——不再做「保真 + 保守补全」，而是按 [`prompt-optimizer-zh`](https://github.com/linshenkx/prompt-optimizer) 的 EARS 规范把草稿改写成**需求规格书**。输出骨架固定为「请〈动词〉〈对象〉，要求：」+ 若干「- 维度：值」条目（维度 2–6 字，条目 4–10 条）；功能与行为类需求用 **EARS 五句式**（通用式「应…」、事件驱动「当〈触发〉时，应…」、状态驱动「在〈状态〉期间，应…」、异常处理「若〈条件〉，则应…」、可选特性「若包含〈特性〉，应…」），每条只表达一个需求、触发条件必须具体；写作与内容类改用「维度：值」清单（字数 / 受众 / 语气 / 结构 / 来源 / 禁忌），混合任务分成「## 功能要求」与「## 内容要求」两段。**模糊内容一律确定化**：模糊量换成数字或闭区间、结构写成箭头序列，并禁止 `[待补充]`、`如无特别说明`、`视情况`、`酌情`、`可选`、`建议`、`等等`、`或其他`、`最好`、`尽量` 等 11 种未定表述；真实姓名、日期、金额、账号这类无法由草稿得出的外部事实，写成「以我确认为准」而不是留空括号。旧版八节结构（绝对底线 / 允许的补全 / 信息缺失怎么办…）连同「语义保真 > 完善补全 > 简洁」的优先级整体移除。单元测试 182 → 185、全量 231 → 234 项，全部通过。
 
@@ -377,7 +380,7 @@ dsh plugin --profile web remove @ycet/dsh-session-plus
 | DSH | 桌面 `0.2.2-rc.5`（本版按该版本包体核对）；保留旧版 Web 的 `menu` 菜单识别兼容 |
 | 平台 | 官方桌面前端由浏览器夹具验证；Windows 原生桌面未实测 |
 | 主题切换 | 依赖官方 `settings.launcher` 席位与 `role="menu"` 弹层结构，结构变化时静默降级 |
-| 设置齿轮 | 依赖官方账户行结构（`data-inset` 容器 + `[aria-haspopup="menu"]` 触发器）与图标精灵 `dsw-icon-settings-outline-medium`；打开设置优先用 `settings.launcher` 内部 store 句柄，缺失时退化为菜单点击，全部失败时只换悬停提示、不改动状态 |
+| 设置齿轮 | 依赖官方账户行结构（`data-inset` 容器 + `[aria-haspopup="menu"]` 触发器）与图标精灵 `dsw-icon-settings-outline-medium`；打开设置优先用 `settings.launcher` 内部 store 句柄，缺失时退化为菜单点击，全部失败时只换悬停提示、不改动状态。v0.11.2 的避让判定还依赖官方更新胶囊（`button[aria-disabled]`，无 `data-phase` / `aria-haspopup`）与连接状态（`div[role="status"]` 或 `button[data-phase]`）的语义特征；特征失效时齿轮退到官方元素左侧（账户行自带 `position:relative` 兜底），不会重叠 |
 | 账户菜单语言 | 依赖官方账户菜单「设置」项与 `locale` 服务的 `getSnapshot()` / `setLocale()`；任一缺失时静默不注入 |
 | 推理等级滑条 | 依赖官方模型菜单「推理等级」行（`button[role="menuitem"]` + label/value span）与 `modelDirectories` 服务，结构变化时静默降级 |
 | 新建会话页按钮 | 依赖官方 `conversation.hero.options` 席位、标题栏官方「展开右侧面板」按钮（`[data-sidebar-right-expand]`，及其所在的 `[data-conversation-header-corner]` 容器）作为锚点，以及宿主路由 `GET /open-in-app/apps`、`POST /open-in-app/open`；任一缺失即静默不渲染。按钮是 `document.body` 上的固定定位节点，不依赖角落容器的排版 |
@@ -394,7 +397,7 @@ dsh plugin --profile web remove @ycet/dsh-session-plus
 npm test
 ```
 
-共 **182 项单元测试 + 49 项浏览器回归测试**。浏览器测试需要验收环境提供 DSH 官方运行时与 Playwright；普通 `npm test` 会跳过这 49 项。其中 `test/desktop-browser.test.mjs` 的 10 项是 v0.6 / v0.7 时期的旧夹具用例（官方 `ModelSelect` 导出方式已变化），修复前需要额外用 `SESSION_PLUS_TEST_DESKTOP_BROWSER=1` 单独开启；其余 39 项在本机真实 Chrome 上全部通过。启用夹具的命令如下（仅操作临时页面，不调用模型）：
+共 **192 项单元测试 + 51 项浏览器回归测试**。浏览器测试需要验收环境提供 DSH 官方运行时与 Playwright；普通 `npm test` 会跳过这 51 项。其中 `test/desktop-browser.test.mjs` 的 10 项是 v0.6 / v0.7 时期的旧夹具用例（官方 `ModelSelect` 导出方式已变化），修复前需要额外用 `SESSION_PLUS_TEST_DESKTOP_BROWSER=1` 单独开启；其余 41 项在本机真实 Chrome 上全部通过。启用夹具的命令如下（仅操作临时页面，不调用模型）：
 
 ```bash
 SESSION_PLUS_TEST_RUNTIME="<path-to-extracted-desktop-dsh>" \
@@ -420,8 +423,8 @@ node --test test/*.test.mjs
 - **账户菜单锚定**：侧上落点、视口夹紧、4px 容差内接受与超出拒绝、插入后自校正
 - **浏览器运行时**：官方模型菜单、实时目录更新、多会话隔离、卸载清理
 - **主题切换（真实 Menu 原语）**：注入位置与面板贴合、点击只写一次且菜单不关、拖拽单次落定、方向键与焦点、关闭清理与重开回显、外部改主题跟随、减弱动效直接落位、其它弹层不误注入
-- **账户行齿轮 / 语言行（离线）**：语言快照清洗（缺 id / 缺原生名 / 非法值一律丢弃且保持官方顺序）、导航下标按 order 稳定排序（同 order 保持注册序）、收起态判定
-- **账户行齿轮 / 语言行（真实 DOM）**：齿轮常驻且带官方图标、点击经外壳 store 句柄直达「通用设置」、store 不可用时退化为菜单「设置」项、收起态隐藏与恢复、语言行紧贴「设置」上方并显示当前语言原生名、浮层列出全部语言且勾选当前、选完只收浮层而菜单保持打开、两个开关关闭后各自即时消失、主题三态条改显官方图标且保留无障碍名称
+- **账户行齿轮 / 语言行（离线）**：语言快照清洗（缺 id / 缺原生名 / 非法值一律丢弃且保持官方顺序）、导航下标按 order 稳定排序（同 order 保持注册序）、收起态判定、官方状态元素判定（更新胶囊全阶段命中、连接状态两种形态、账户菜单 / 设置入口不误判、非法输入容错）与 `lib/client.js` 内联镜像逐条差分
+- **账户行齿轮 / 语言行（真实 DOM）**：齿轮常驻且带官方图标、点击经外壳 store 句柄直达「通用设置」、store 不可用时退化为菜单「设置」项、收起态隐藏与恢复、官方更新胶囊 / 连接状态出现时齿轮隐藏并撤销预留内边距、官方元素消失后原位恢复、隐藏瞬间焦点回退账户按钮、语言行紧贴「设置」上方并显示当前语言原生名、浮层列出全部语言且勾选当前、选完只收浮层而菜单保持打开、两个开关关闭后各自即时消失、主题三态条改显官方图标且保留无障碍名称
 - **推理等级滑条（离线台）**：注入进官方那一行（内距 / 折行 / 高度，官方 span 与 chevron 保留）、档位映射与滞回吸附、能量与粒子数学、运动引擎收敛且无过冲、写回契约（单次提交、参数正确、同档去重）、失败回滚与行内提示、关菜单逐项还原、关菜单时 fail-open、座席着色、本地化回退
 - **推理等级滑条（真实 ModelSelect）**：滑条铺满官方行的第二行、拖到最右端只写一次 `max` 且菜单保持打开、关闭后行内样式还原、键盘 End / ArrowLeft 切换并写回、右键不弹出任何设置面板（含拦截 document 上同类监听）、模型没有推理档位时不注入
 - **功能开关（离线）**：默认全开、`localStorage` 读写与回读、损坏 JSON / 非对象 / 非法值容错、隐私模式写入失败容错、未知 id 忽略、订阅去重与退订、`reset` 重读、设置行 order 与中英文案键完整性
